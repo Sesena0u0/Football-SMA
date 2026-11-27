@@ -118,7 +118,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-133 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+136 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien, les sprites pixel
 art et un smoke test des expériences.

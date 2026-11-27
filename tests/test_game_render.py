@@ -126,6 +126,6 @@ def test_dugouts_stay_inside_the_full_camera(session):
     renderer.mode = "full"
     renderer._camera_ready = False
     renderer._update_camera()
-    bench_top = cfg.height + renderer.apron_y * 0.27
+    bench_top = cfg.height + renderer.apron_y * 0.34
     screen_top = renderer._p((0.0, bench_top))[1]
     assert screen_top < theme.HEIGHT

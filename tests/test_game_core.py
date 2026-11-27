@@ -92,3 +92,47 @@ def test_halftime_switches_halves_before_whistle():
     assert session.model.cfg.sides_swapped
     assert red_gk.home_pos[0] > session.model.cfg.width / 2
     assert red_gk.attack_sign == -1
+
+
+def test_custom_slot_positions_reach_the_model():
+    team = load_teams()[0]
+    lineup = new_lineup(team, 5, "2-2")
+    lineup.set_slot_position(1, 0.13, 0.77)
+    spec = lineup.to_specs()[1]
+    assert spec.position == (0.13, 0.77)
+
+
+def test_lineup_changes_are_queued_until_a_stoppage():
+    import copy
+
+    teams = load_teams()
+    home, away = teams[0], teams[1]
+    lineup = new_lineup(home, 5, "2-2")
+    session = MatchSession(
+        MatchSettings(
+            home,
+            away,
+            lineup,
+            new_lineup(away, 5, "2-2"),
+            players_per_team=5,
+            half_minutes=1,
+            seed=2,
+        )
+    )
+    session.state = "PAUSED"
+    draft = copy.deepcopy(lineup)
+    outgoing = draft.starter_ids[1]
+    incoming = session.available_bench("Red")[0].player_id
+    draft.starter_ids[1] = incoming
+    draft.set_slot_position(1, 0.10, 0.80)
+    assert session.queue_lineup(draft) is None
+    assert session.has_pending_lineup()
+    assert session.current_agent("Red", incoming) is None
+    session.apply_pending_lineup()
+    assert not session.has_pending_lineup()
+    assert session.settings.home_lineup.starter_ids[1] == incoming
+    agent = session.current_agent("Red", incoming)
+    assert agent is not None
+    assert agent.home_pos == (80.0, 400.0)
+    assert session.subs_used["Red"] == 1
+

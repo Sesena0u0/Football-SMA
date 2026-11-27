@@ -25,6 +25,7 @@ from .session import (
 from .formations import formations_for
 from .lineup import Lineup, compatibility, new_lineup
 from .render import MatchRenderer
+from .audio import AUDIO
 from .teams import PlayerData, TeamData, load_teams
 from .widgets import Button
 
@@ -42,6 +43,7 @@ class GameState:
     sim_speed: float = 1.0
     camera: str = "follow"
     show_labels: bool = True
+    sound_enabled: bool = True
     home_lineup: Lineup | None = None
     away_lineup: Lineup | None = None
 
@@ -84,7 +86,7 @@ class GameApp:
         )
         self.window_size = (int(theme.WIDTH * self.scale), int(theme.HEIGHT * self.scale))
         self.screen = pygame.display.set_mode(self.window_size)
-        pygame.display.set_caption("Football SMA — Manager Mode")
+        pygame.display.set_caption("Football SMA - Manager Mode")
         self.canvas = pygame.Surface((theme.WIDTH, theme.HEIGHT))
         self.clock = pygame.time.Clock()
         self.mouse = (0, 0)
@@ -92,6 +94,7 @@ class GameApp:
         self.fade = 255.0
         self.state = GameState(load_teams())
         self.load_settings()
+        AUDIO.set_active(self.state.sound_enabled)
         self.stack: list[Screen] = []
         self.show(MainMenuScreen(self))
 
@@ -103,7 +106,9 @@ class GameApp:
             data = json.loads(path.read_text(encoding="utf-8"))
             self.state.camera = data.get("camera", self.state.camera)
             self.state.show_labels = bool(data.get("show_labels", True))
+            self.state.sound_enabled = bool(data.get("sound_enabled", True))
             self.state.sim_speed = float(data.get("sim_speed", self.state.sim_speed))
+            AUDIO.set_active(self.state.sound_enabled)
         except Exception:
             pass
 
@@ -114,6 +119,7 @@ class GameApp:
                 {
                     "camera": self.state.camera,
                     "show_labels": self.state.show_labels,
+                    "sound_enabled": self.state.sound_enabled,
                     "sim_speed": self.state.sim_speed,
                 },
                 indent=2,
@@ -138,6 +144,7 @@ class GameApp:
             self.show(MainMenuScreen(self))
 
     def to_main(self) -> None:
+        AUDIO.stop_crowd()
         self.show(MainMenuScreen(self))
 
     def _map_event(self, event: pygame.event.Event):
@@ -206,12 +213,18 @@ def draw_team_card(
     theme.panel(
         surface,
         rect,
-        fill=(25, 48, 60) if hover else theme.PANEL,
+        fill=theme.PANEL_ALT if hover else theme.PANEL,
         border=theme.ORANGE if hover else theme.BORDER,
         radius=12,
     )
     theme.shield(surface, team, (rect.x + 32, rect.y + 38), 44)
-    theme.text(surface, team.name, (rect.x + 62, rect.y + 12), 16, theme.TEXT, True)
+    name = team.name
+    font = theme.font(15, True)
+    while name and font.size(name)[0] > rect.width - 92:
+        name = name[:-1]
+    if name != team.name:
+        name = name[:-2] + ".." if len(name) > 2 else name
+    theme.text(surface, name, (rect.x + 62, rect.y + 12), 15, theme.TEXT, True)
     theme.text(surface, team.city, (rect.x + 62, rect.y + 32), 11, theme.TEXT_DIM)
     theme.chip(
         surface,
@@ -220,7 +233,7 @@ def draw_team_card(
         theme.TEAM_TIER_COLORS.get(team.tier, theme.TEXT_DIM),
         10,
     )
-    theme.text(surface, str(team.overall), (rect.right - 16, rect.y + 20), 30, theme.ORANGE, True, "topright")
+    theme.text(surface, str(team.overall), (rect.right - 16, rect.y + 20), 28, theme.ORANGE, True, "topright")
     theme.text(surface, "OVR", (rect.right - 16, rect.y + 52), 10, theme.TEXT_MUTED, True, "topright")
     if marker:
         theme.chip(
@@ -242,16 +255,54 @@ def draw_team_card(
         )
         theme.text(surface, str(value), (rect.right - 16, y - 1), 10, theme.TEXT, False, "topright")
         y += 19
-    style = team.style
-    if len(style) > 34:
-        style = style[:31] + "..."
-    theme.text(surface, f"{team.default_formation}  {style}", (rect.x + 16, rect.bottom - 23), 9, theme.TEXT_MUTED)
+    theme.text(surface, team.default_formation, (rect.x + 16, rect.bottom - 24), 8, theme.TEXT_MUTED)
 
 
 def draw_section_title(surface: pygame.Surface, title: str, subtitle: str = "") -> None:
-    theme.text(surface, title, (44, 28), 34, theme.TEXT, True)
+    theme.display_text(
+        surface, title, (44, 24), 28, theme.TEXT, shadow=theme.PIXEL_SHADOW
+    )
+    pygame.draw.rect(surface, theme.ORANGE, (44, 62, 118, 5))
+    pygame.draw.rect(surface, theme.GOLD, (44, 62, 40, 5))
     if subtitle:
-        theme.text(surface, subtitle, (46, 68), 14, theme.TEXT_DIM)
+        theme.text(surface, subtitle, (46, 76), 14, theme.TEXT_DIM)
+
+
+def draw_pixel_trophy(
+    surface: pygame.Surface,
+    center: tuple[int, int],
+    size: int,
+    color: tuple[int, int, int] = theme.GOLD,
+) -> None:
+    """A small blocky trophy for the main menu, drawn with pixels only."""
+    u = max(1, size // 16)
+    cx, cy = center
+
+    def block(x: int, y: int, w: int, h: int, fill) -> None:
+        pygame.draw.rect(
+            surface, fill, (cx + (x - 8) * u, cy + (y - 8) * u, w * u, h * u)
+        )
+
+    dark = theme._darken(color, 0.34)
+    light = theme._lighten(color, 0.50)
+    # Handles.
+    block(2, 3, 2, 4, dark)
+    block(12, 3, 2, 4, dark)
+    block(3, 2, 2, 2, color)
+    block(11, 2, 2, 2, color)
+    # Cup.
+    block(4, 2, 8, 2, color)
+    block(4, 4, 8, 4, color)
+    block(5, 8, 6, 2, dark)
+    block(5, 3, 2, 2, light)
+    # Stem and base.
+    block(7, 10, 2, 2, color)
+    block(5, 12, 6, 2, dark)
+    block(4, 14, 8, 2, color)
+    block(4, 15, 2, 1, light)
+    # Star on the cup.
+    block(7, 4, 2, 2, theme.WHITE)
+    block(8, 3, 1, 1, theme.WHITE)
 
 
 # ---------------------------------------------------------------- main menu
@@ -287,38 +338,75 @@ class MainMenuScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
-        # Hero panel.
-        hero = pygame.Rect(470, 90, 720, 540)
-        theme.panel(surface, hero, fill=(15, 32, 42), border=theme.BORDER, radius=18)
-        theme.draw_pitch_lines(surface, hero.inflate(-40, -40), alpha=45)
-        theme.text(surface, "FOOTBALL", (surface.get_width() // 2 + 190, 128), 68, theme.TEXT, True, "center")
-        theme.text(surface, "SMA", (surface.get_width() // 2 + 190, 184), 92, theme.ORANGE, True, "center")
-        theme.text(surface, "MANAGER MODE", (surface.get_width() // 2 + 190, 278), 20, theme.LIME, True, "center")
+        # Left menu panel: pixel frame around the action buttons.
+        menu = pygame.Rect(44, 236, 356, 388)
+        theme.panel(surface, menu, fill=theme.PANEL, border=theme.BORDER_LIGHT)
+        theme.text(surface, "MAIN MENU", (menu.x + 18, menu.y + 14), 11, theme.LIME, True)
+        pygame.draw.rect(
+            surface, theme.ORANGE, (menu.x + 18, menu.y + 34, 84, 4)
+        )
+
+        # Hero panel with a pixel trophy and the game title.
+        hero = pygame.Rect(442, 78, 792, 566)
+        theme.panel(surface, hero, fill=theme.PANEL, border=theme.BORDER)
+        theme.draw_pitch_lines(surface, hero.inflate(-44, -44), alpha=42)
+        draw_pixel_trophy(
+            surface, (hero.centerx, hero.y + 58), 92, theme.GOLD
+        )
+        theme.display_text(
+            surface,
+            "FOOTBALL",
+            (hero.centerx, hero.y + 118),
+            56,
+            theme.TEXT,
+            "midtop",
+        )
+        theme.display_text(
+            surface,
+            "SMA",
+            (hero.centerx, hero.y + 182),
+            88,
+            theme.ORANGE,
+            "midtop",
+        )
+        pygame.draw.rect(
+            surface, theme.GOLD, (hero.centerx - 96, hero.y + 286, 192, 5)
+        )
+        theme.text(
+            surface,
+            "MANAGER MODE",
+            (hero.centerx, hero.y + 306),
+            18,
+            theme.LIME,
+            True,
+            "midtop",
+            shadow=theme.PIXEL_SHADOW,
+        )
         theme.text(
             surface,
             "Ten clubs. Fifteen players. Your call from the bench.",
-            (surface.get_width() // 2 + 190, 312),
+            (hero.centerx, hero.y + 340),
             14,
             theme.TEXT_DIM,
             False,
-            "center",
+            "midtop",
         )
         # Decorative shields.
         for index, team in enumerate(self.state.teams[:5]):
-            theme.shield(surface, team, (620 + index * 92, 470), 66)
-        theme.text(surface, "BUILD 1.0", (44, 650), 12, theme.TEXT_MUTED, True)
+            theme.shield(surface, team, (hero.x + 100 + index * 150, hero.y + 444), 72)
+        theme.text(surface, "BUILD 1.0", (44, 650), 11, theme.TEXT_MUTED, True)
         theme.text(
             surface,
-            "Pixel art: Retro Football Kit — Leckie Pixel Studio",
+            "Pixel art: Retro Football Kit - Leckie Pixel Studio",
             (44, 670),
-            11,
+            10,
             theme.TEXT_MUTED,
         )
         theme.text(
             surface,
-            "CREATED BY SESENA  •  github.com/sesena0u0",
+            "CREATED BY SESENA  -  github.com/sesena0u0",
             (surface.get_width() - 44, 650),
-            12,
+            11,
             theme.TEXT_DIM,
             True,
             "topright",
@@ -364,11 +452,13 @@ class TeamSelectScreen(Screen):
         if self.stage == 0:
             self.state.home = team
             self.stage = 1
+            AUDIO.click()
             return
         if self.state.home is not None and team.team_id == self.state.home.team_id:
             return
         self.state.away = team
         self.state.ensure_lineups()
+        AUDIO.click()
         self.app.push(MatchSetupScreen(self.app))
 
     def handle_event(self, event: pygame.event.Event) -> None:
@@ -467,10 +557,11 @@ class MatchSetupScreen(Screen):
                 else:
                     position = (position + 1) % len(options)
                 setter(options[position])
+                AUDIO.click()
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
-        draw_section_title(surface, "MATCH SETUP", "Friendly • manager mode")
+        draw_section_title(surface, "MATCH SETUP", "Friendly - manager mode")
         home, away = self.state.home, self.state.away
         if home and away:
             panel = pygame.Rect(40, 96, 1200, 86)
@@ -496,7 +587,7 @@ class MatchSetupScreen(Screen):
             y += 70
         theme.text(
             surface,
-            f"{self.state.players_per_team * 2} players • 2 × {self.state.half_minutes} real minutes • 45:00 match clock per half",
+            f"{self.state.players_per_team * 2} players - 2 x {self.state.half_minutes} real minutes - 45:00 match clock per half",
             (44, 590),
             14,
             theme.TEXT_DIM,
@@ -722,7 +813,7 @@ class SquadScreen(Screen):
         team = self.lineup.team
         draw_section_title(
             surface,
-            f"{self.title_text}  •  {team.name}",
+            f"{self.title_text}  -  {team.name}",
             "Drag a player to a slot. Drag a slot to move it. Select two players, then SWITCH."
             if self.on_continue_cb is None
             else "Prepare changes now; they apply at the next goal or half time.",
@@ -741,7 +832,7 @@ class SquadScreen(Screen):
             self.switch_btn.draw(surface, self.app.mouse)
 
         pitch = self.pitch_rect
-        theme.panel(surface, pitch, fill=(20, 74, 40), border=theme.BORDER, radius=10)
+        theme.panel(surface, pitch, fill=theme.PITCH_DEEP, border=theme.BORDER, radius=10)
         theme.draw_pitch_lines(surface, pitch.inflate(-16, -16), alpha=80)
         self.slot_rects = {}
         for index, slot in enumerate(self.lineup.slots):
@@ -787,7 +878,7 @@ class SquadScreen(Screen):
             first = player.player_id == self.selected
             second = player.player_id == self.second
             if first or second:
-                pygame.draw.rect(surface, (46, 82, 84) if first else (64, 78, 44), row, border_radius=5)
+                pygame.draw.rect(surface, theme.PANEL_LIGHT if first else ((92, 74, 30) if second else theme.PANEL_ALT), row)
             starter = player.player_id in self.lineup.starter_ids
             theme.text(surface, f"{player.number:>2}", (row.x + 4, row.y + 4), 13, theme.TEXT_MUTED, True)
             theme.text(surface, player.name, (row.x + 34, row.y + 3), 14, theme.TEXT)
@@ -861,18 +952,18 @@ class PreMatchScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
-        draw_section_title(surface, "PRE-MATCH", "Team sheets • kick off when you are ready")
+        draw_section_title(surface, "PRE-MATCH", "Team sheets - kick off when you are ready")
         home, away = self.state.home, self.state.away
         if home is None or away is None or self.state.home_lineup is None or self.state.away_lineup is None:
             return
-        left = pygame.Rect(40, 106, 580, 510)
-        right = pygame.Rect(660, 106, 580, 510)
+        left = pygame.Rect(40, 106, 550, 510)
+        right = pygame.Rect(690, 106, 550, 510)
         self.draw_lineup(surface, self.state.home_lineup, left)
         self.draw_lineup(surface, self.state.away_lineup, right)
-        theme.text(surface, "VS", (640, 340), 28, theme.ORANGE, True, "center")
-        theme.text(surface, home.stadium.upper(), (640, 376), 12, theme.TEXT_DIM, False, "center")
-        theme.text(surface, f"{self.state.players_per_team} v {self.state.players_per_team}", (640, 402), 16, theme.TEXT, True, "center")
-        theme.text(surface, f"{self.state.half_minutes} min halves", (640, 424), 12, theme.TEXT_DIM, False, "center")
+        theme.text(surface, "VS", (640, 340), 24, theme.ORANGE, True, "center")
+        theme.text(surface, home.stadium.upper(), (640, 376), 11, theme.TEXT_DIM, False, "center")
+        theme.text(surface, f"{self.state.players_per_team} v {self.state.players_per_team}", (640, 402), 14, theme.TEXT, True, "center")
+        theme.text(surface, f"{self.state.half_minutes} min halves", (640, 424), 11, theme.TEXT_DIM, False, "center")
         theme.text(surface, "Let the players take the pitch.", (640, 622), 14, theme.TEXT_DIM, False, "center")
         self.back.draw(surface, self.app.mouse)
         self.kickoff.draw(surface, self.app.mouse)
@@ -891,6 +982,11 @@ class MatchScreen(Screen):
         self.sub_out: str | None = None
         self.sub_in: str | None = None
         self.sub_rects: dict[tuple[str, str], pygame.Rect] = {}
+        self._prev_state = self.session.state
+        self._prev_shots = 0
+        self._prev_passes = 0
+        self._prev_duels = 0
+        AUDIO.start_crowd()
 
         self.resume_btn = Button(pygame.Rect(490, 286, 300, 44), "RESUME", self.resume, primary=True)
         self.pause_subs_btn = Button(pygame.Rect(490, 338, 300, 40), "SUBSTITUTIONS", self.open_subs)
@@ -918,6 +1014,10 @@ class MatchScreen(Screen):
         self.renderer.toggle_camera()
         self.state.camera = self.renderer.mode
         self.session.settings.camera = self.renderer.mode
+
+    def toggle_labels(self) -> None:
+        self.state.show_labels = not self.state.show_labels
+        self.renderer.show_labels = self.state.show_labels
 
     def toggle_stats(self) -> None:
         if self.subs_overlay:
@@ -949,9 +1049,11 @@ class MatchScreen(Screen):
         self.subs_overlay = False
 
     def quit_match(self) -> None:
+        AUDIO.stop_crowd()
         self.app.to_main()
 
     def change_teams(self) -> None:
+        AUDIO.stop_crowd()
         self.app.show(TeamSelectScreen(self.app, reset=True))
 
     def rematch(self) -> None:
@@ -1034,6 +1136,8 @@ class MatchScreen(Screen):
                 self.toggle_stats()
             elif event.key == pygame.K_c:
                 self.toggle_camera()
+            elif event.key == pygame.K_i:
+                self.toggle_labels()
             elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
                 self.renderer.change_zoom(0.08)
             elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
@@ -1050,6 +1154,7 @@ class MatchScreen(Screen):
 
     def _advance_whistle(self) -> None:
         if self.session.state == STATE_PRE_KICKOFF:
+            AUDIO.whistle()
             self.session.start_kickoff()
         elif self.session.state == STATE_CELEBRATION:
             self.session.skip_celebration()
@@ -1057,6 +1162,29 @@ class MatchScreen(Screen):
     def update(self, dt: float) -> None:
         self.session.update(dt)
         self.renderer.show_labels = self.state.show_labels
+        state = self.session.state
+        if state != self._prev_state:
+            if state == STATE_CELEBRATION:
+                AUDIO.goal()
+            elif state == STATE_HALFTIME:
+                AUDIO.whistle_long()
+            elif state == STATE_FULLTIME:
+                AUDIO.play("fulltime", 0.65)
+            self._prev_state = state
+        if state == STATE_PLAYING:
+            stats = self.session.model.stats
+            shots = int(stats.get("shots", 0))
+            passes = int(stats.get("passes_attempted", 0))
+            duels = int(stats.get("duels", 0))
+            if shots > self._prev_shots:
+                AUDIO.play("kick", 0.7)
+            elif passes > self._prev_passes:
+                AUDIO.play("pass", 0.35)
+            if duels > self._prev_duels:
+                AUDIO.play("tackle", 0.2)
+            self._prev_shots = shots
+            self._prev_passes = passes
+            self._prev_duels = duels
 
     # ---------------------------------------------------------------- draw
     def _dim(self, surface: pygame.Surface, alpha: int = 160) -> None:
@@ -1081,7 +1209,7 @@ class MatchScreen(Screen):
         else:
             theme.text(
                 surface,
-                "ESC pause   TAB stats   C camera   F speed   +/- zoom",
+                "ESC pause   TAB stats   C camera   I names   F speed   +/- zoom",
                 (theme.WIDTH // 2, theme.HEIGHT - 18),
                 12,
                 theme.TEXT_MUTED,
@@ -1092,8 +1220,8 @@ class MatchScreen(Screen):
     def draw_pause(self, surface: pygame.Surface) -> None:
         self._dim(surface, 165)
         rect = pygame.Rect(430, 160, 420, 390)
-        theme.panel(surface, rect, fill=(16, 30, 38), border=theme.ORANGE, radius=14)
-        theme.text(surface, "PAUSED", (rect.centerx, rect.y + 34), 32, theme.TEXT, True, "center")
+        theme.panel(surface, rect, fill=theme.PANEL, border=theme.ORANGE, radius=14)
+        theme.display_text(surface, "PAUSED", (rect.centerx, rect.y + 34), 30, theme.TEXT, "center")
         theme.text(surface, "The clock is stopped.", (rect.centerx, rect.y + 68), 13, theme.TEXT_DIM, False, "center")
         if self.session.has_pending_lineup():
             theme.text(
@@ -1111,8 +1239,8 @@ class MatchScreen(Screen):
     def draw_halftime(self, surface: pygame.Surface) -> None:
         self._dim(surface, 170)
         rect = pygame.Rect(280, 70, 720, 580)
-        theme.panel(surface, rect, fill=(16, 30, 38), border=theme.ORANGE, radius=14)
-        theme.text(surface, "HALF TIME", (rect.centerx, rect.y + 28), 38, theme.TEXT, True, "center")
+        theme.panel(surface, rect, fill=theme.PANEL, border=theme.ORANGE, radius=14)
+        theme.display_text(surface, "HALF TIME", (rect.centerx, rect.y + 28), 34, theme.TEXT, "center")
         theme.text(
             surface,
             f"{self.session.home_team.short_name}  {self.session.score['Red']} - {self.session.score['Blue']}  {self.session.away_team.short_name}",
@@ -1132,8 +1260,8 @@ class MatchScreen(Screen):
     def draw_fulltime(self, surface: pygame.Surface) -> None:
         self._dim(surface, 175)
         rect = pygame.Rect(340, 30, 600, 650)
-        theme.panel(surface, rect, fill=(16, 30, 38), border=theme.ORANGE, radius=14)
-        theme.text(surface, "FULL TIME", (rect.centerx, rect.y + 24), 38, theme.TEXT, True, "center")
+        theme.panel(surface, rect, fill=theme.PANEL, border=theme.ORANGE, radius=14)
+        theme.display_text(surface, "FULL TIME", (rect.centerx, rect.y + 24), 34, theme.TEXT, "center")
         theme.text(
             surface,
             f"{self.session.home_team.short_name}  {self.session.score['Red']} - {self.session.score['Blue']}  {self.session.away_team.short_name}",
@@ -1146,7 +1274,7 @@ class MatchScreen(Screen):
         goals = self.session.goal_log()
         y = rect.y + 112
         if not goals:
-            theme.text(surface, "No goals — a tactical stalemate.", (rect.centerx, y), 14, theme.TEXT_DIM, False, "center")
+            theme.text(surface, "No goals - a tactical stalemate.", (rect.centerx, y), 14, theme.TEXT_DIM, False, "center")
         for goal in goals[-3:]:
             theme.text(
                 surface,
@@ -1168,8 +1296,8 @@ class MatchScreen(Screen):
     def draw_stats(self, surface: pygame.Surface) -> None:
         self._dim(surface, 175)
         rect = pygame.Rect(240, 100, 800, 500)
-        theme.panel(surface, rect, fill=(16, 30, 38), border=theme.BORDER_LIGHT, radius=14)
-        theme.text(surface, "MATCH STATISTICS", (rect.centerx, rect.y + 26), 26, theme.TEXT, True, "center")
+        theme.panel(surface, rect, fill=theme.PANEL, border=theme.BORDER_LIGHT, radius=14)
+        theme.display_text(surface, "MATCH STATISTICS", (rect.centerx, rect.y + 26), 22, theme.TEXT, "center")
         self._draw_stats_rows(surface, pygame.Rect(rect.x + 46, rect.y + 76, rect.width - 92, 300))
         self.stats_back_btn.rect = pygame.Rect(560, rect.bottom - 58, 160, 38)
         self.stats_back_btn.draw(surface, self.app.mouse)
@@ -1207,17 +1335,17 @@ class MatchScreen(Screen):
         for label, value in rows:
             theme.text(surface, str(value), (rect.centerx, y), 16, theme.TEXT, True, "midtop")
             theme.text(surface, label, (rect.x, y + 3), 11, theme.TEXT_DIM, True)
-            pygame.draw.line(surface, (28, 52, 64), (rect.x, y + 20), (rect.right, y + 20), 1)
+            pygame.draw.line(surface, theme.BORDER, (rect.x, y + 20), (rect.right, y + 20), 1)
             y += 23
 
     def draw_subs(self, surface: pygame.Surface) -> None:
         self._dim(surface, 180)
         rect = pygame.Rect(120, 76, 1040, 580)
-        theme.panel(surface, rect, fill=(16, 30, 38), border=theme.BORDER_LIGHT, radius=14)
-        theme.text(surface, "SUBSTITUTIONS", (rect.x + 26, rect.y + 20), 26, theme.TEXT, True)
+        theme.panel(surface, rect, fill=theme.PANEL, border=theme.BORDER_LIGHT, radius=14)
+        theme.display_text(surface, "SUBSTITUTIONS", (rect.x + 26, rect.y + 20), 22, theme.TEXT)
         theme.text(
             surface,
-            f"HOME TEAM  •  {self.session.subs_used['Red']}/5 used  •  select a starter, then a bench player",
+            f"HOME TEAM  -  {self.session.subs_used['Red']}/5 used  -  select a starter, then a bench player",
             (rect.x + 26, rect.y + 52),
             13,
             theme.TEXT_DIM,
@@ -1233,7 +1361,7 @@ class MatchScreen(Screen):
             row = pygame.Rect(left.x, y, left.width, 30)
             self.sub_rects[("starter", player.player_id)] = row
             selected = self.sub_out == player.player_id
-            pygame.draw.rect(surface, (48, 84, 72) if selected else (22, 40, 50), row, border_radius=5)
+            pygame.draw.rect(surface, theme.PANEL_LIGHT if selected else theme.PANEL_ALT, row)
             theme.text(surface, f"{player.number:>2}", (row.x + 6, row.y + 5), 13, theme.TEXT_MUTED, True)
             theme.text(surface, player.name, (row.x + 36, row.y + 4), 14, theme.TEXT)
             theme.text(surface, "/".join(player.positions), (row.right - 8, row.y + 6), 10, theme.TEXT_DIM, True, "topright")
@@ -1243,7 +1371,7 @@ class MatchScreen(Screen):
             row = pygame.Rect(right.x, y, right.width, 30)
             self.sub_rects[("bench", player.player_id)] = row
             selected = self.sub_in == player.player_id
-            pygame.draw.rect(surface, (48, 84, 72) if selected else (22, 40, 50), row, border_radius=5)
+            pygame.draw.rect(surface, theme.PANEL_LIGHT if selected else theme.PANEL_ALT, row)
             theme.text(surface, f"{player.number:>2}", (row.x + 6, row.y + 5), 13, theme.TEXT_MUTED, True)
             theme.text(surface, player.name, (row.x + 36, row.y + 4), 14, theme.TEXT)
             theme.text(surface, "/".join(player.positions), (row.right - 8, row.y + 6), 10, theme.TEXT_DIM, True, "topright")
@@ -1251,7 +1379,7 @@ class MatchScreen(Screen):
         if self.sub_out and self.sub_in:
             theme.text(
                 surface,
-                f"{self.session.settings.home_lineup.team.player(self.sub_out).name}  →  {self.session.settings.home_lineup.team.player(self.sub_in).name}",
+                f"{self.session.settings.home_lineup.team.player(self.sub_out).name}  ->  {self.session.settings.home_lineup.team.player(self.sub_in).name}",
                 (rect.x + 26, rect.y + 540),
                 13,
                 theme.ORANGE,
@@ -1296,7 +1424,7 @@ class TeamsScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
-        draw_section_title(surface, "TEAMS", "Ten fictional clubs • 15 players each")
+        draw_section_title(surface, "TEAMS", "Ten fictional clubs - 15 players each")
         for index, team in enumerate(self.state.teams):
             col, row = index % 5, index // 5
             rect = pygame.Rect(40 + col * 244, 140 + row * 238, 224, 220)
@@ -1310,10 +1438,10 @@ class TeamsScreen(Screen):
         overlay.fill((2, 8, 12, 215))
         surface.blit(overlay, (0, 0))
         rect = pygame.Rect(120, 50, 1040, 620)
-        theme.panel(surface, rect, fill=(16, 30, 38), border=theme.ORANGE, radius=14)
+        theme.panel(surface, rect, fill=theme.PANEL, border=theme.ORANGE, radius=14)
         theme.shield(surface, team, (rect.x + 70, rect.y + 70), 74)
         theme.text(surface, team.name, (rect.x + 130, rect.y + 30), 30, theme.TEXT, True)
-        theme.text(surface, f"{team.city}  •  {team.stadium}", (rect.x + 132, rect.y + 70), 13, theme.TEXT_DIM)
+        theme.text(surface, f"{team.city}  -  {team.stadium}", (rect.x + 132, rect.y + 70), 13, theme.TEXT_DIM)
         theme.text(surface, f"OVR {team.overall}   ATT {team.attack}   MID {team.midfield}   DEF {team.defence}", (rect.x + 132, rect.y + 94), 14, theme.ORANGE, True)
         theme.text(surface, team.style, (rect.x + 132, rect.y + 118), 12, theme.TEXT_DIM)
         y = rect.y + 160
@@ -1338,6 +1466,7 @@ class SettingsScreen(Screen):
             ("CAMERA", "follow", ["follow", "full"]),
             ("PLAYER LABELS", True, [True, False]),
             ("SIM SPEED", 1.0, [1.0, 2.0, 4.0]),
+            ("SOUND FX", True, [True, False]),
         ]
         self.row_rects: list[pygame.Rect] = []
 
@@ -1364,13 +1493,17 @@ class SettingsScreen(Screen):
                     self.state.camera = new_value
                 elif index == 1:
                     self.state.show_labels = new_value
-                else:
+                elif index == 2:
                     self.state.sim_speed = new_value
+                else:
+                    self.state.sound_enabled = new_value
+                    AUDIO.set_active(new_value)
+                AUDIO.click()
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
         draw_section_title(surface, "SETTINGS", "Preferences are saved on exit")
-        values = [self.state.camera, self.state.show_labels, self.state.sim_speed]
+        values = [self.state.camera, self.state.show_labels, self.state.sim_speed, self.state.sound_enabled]
         self.row_rects = []
         y = 200
         for index, (label, _, options) in enumerate(self.rows):
@@ -1399,21 +1532,22 @@ class CreditsScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
-        draw_section_title(surface, "CREDITS", "Football SMA — Manager Mode")
+        draw_section_title(surface, "CREDITS", "Football SMA - Manager Mode")
         lines = [
             ("CREATED BY", "Sesena"),
             ("GITHUB", "github.com/sesena0u0"),
-            ("GAME", "Python • Mesa 3.3 • pygame 2.6"),
+            ("GAME", "Python - Mesa 3.3 - pygame 2.6"),
             ("SIMULATION", "Multi-agent football: reactive, BDI, planning, communication, Q-learning"),
-            ("PIXEL ART", "Retro Football Kit — Leckie Pixel Studio (free sample)"),
+            ("PIXEL ART", "Retro Football Kit - Leckie Pixel Studio (free sample)"),
+            ("SOUND", "Pixabay Content License - UI sounds generated in-house"),
             ("ASSETS", "Jersey recolouring, animations and match UI built in-house"),
             ("LICENCE", "Assets may be used in games; do not redistribute the asset files."),
         ]
-        y = 120
+        y = 90
         for title, value in lines:
             theme.text(surface, title, (240, y), 13, theme.ORANGE, True)
-            theme.text(surface, value, (240, y + 24), 16, theme.TEXT)
-            y += 66
+            theme.text(surface, value, (240, y + 22), 16, theme.TEXT)
+            y += 60
         theme.text(surface, "Thanks for playing.", (240, 600), 18, theme.TEXT_DIM)
         self.back.draw(surface, self.app.mouse)
 

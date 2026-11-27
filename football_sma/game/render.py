@@ -123,7 +123,8 @@ class MatchRenderer:
             return None
         total = float(getattr(celebration, "total", 0.0))
         start = 1.6
-        end = min(3.9, total)
+        # Plan court sur le banc : on revient vite aux joueurs qui célèbrent.
+        end = min(2.9, total)
         if not (start <= celebration.elapsed <= end):
             return None
         cfg = self.model.cfg
@@ -670,7 +671,7 @@ class MatchRenderer:
         apron = self.apron_y
         bench_h = apron * 0.55
         bench_w = bench_h * 2.5
-        top_y = cfg.height + apron * 0.27
+        top_y = cfg.height + apron * 0.34
         entries = (
             (cfg.width * 0.235, "Red", self.session.home_team, -1),
             (cfg.width * 0.765, "Blue", self.session.away_team, 1),
@@ -712,9 +713,9 @@ class MatchRenderer:
                 "midtop",
             )
 
-            # L'entraîneur se tient devant son banc, côté terrain.
+            # L'entraîneur se tient derrière les panneaux, devant son banc.
             coach_x = cx - side * bench_w * 0.30
-            coach_y = cfg.height + apron * 0.02
+            coach_y = cfg.height + apron * 0.28
             self._draw_coach(
                 surface, (coach_x, coach_y), team_key, accent
             )
@@ -888,7 +889,7 @@ class MatchRenderer:
         theme.text(surface, "FRIENDLY", (12, 66), 11, theme.TEXT_MUTED, True)
         theme.text(
             surface,
-            f"SPEED {session.settings.sim_speed:g}x   CAM {self.mode.upper()}   ZOOM {self.zoom:.2f}",
+            f"SPEED {session.settings.sim_speed:g}x   CAM {self.mode.upper()}   ZOOM {self.zoom:.2f}   NAMES {'ON' if self.show_labels else 'OFF'}",
             (theme.WIDTH - 12, 66),
             11,
             theme.TEXT_MUTED,
