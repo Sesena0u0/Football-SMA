@@ -135,6 +135,29 @@ def test_goalkeeper_stays_near_goal(factory):
     assert model.cfg.goal_top <= target[1] <= model.cfg.goal_bottom
 
 
+def test_goalkeeper_covers_angle_without_following_ball_y(factory):
+    model = factory("bdi_plan", seed=0, max_ticks=30)
+    gk = _red_gk(model)
+    center = model.cfg.height / 2.0
+    model.ball.owner = None
+    model.ball.pos = (250.0, 80.0)
+    model.ball.velocity = [0.0, 0.0]
+    target = goalkeeper.goal_position(gk)
+    assert abs(target[1] - center) < abs(80.0 - center)
+    assert target[0] > 10.0  # il sort légèrement de sa ligne
+
+
+def test_goalkeeper_depth_varies_with_distance(factory):
+    model = factory("bdi_plan", seed=0, max_ticks=30)
+    gk = _red_gk(model)
+    model.ball.owner = None
+    model.ball.pos = (120.0, 250.0)
+    close = goalkeeper.goal_position(gk)
+    model.ball.pos = (650.0, 250.0)
+    far = goalkeeper.goal_position(gk)
+    assert far[0] > close[0]
+
+
 def test_receiver_runs_to_pass_target(factory):
     model = factory("bdi_plan", seed=0, max_ticks=30)
     receiver = player(model, "Red", "FWD")

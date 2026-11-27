@@ -184,7 +184,7 @@ Le gardien est un agent à état : `READY`, `DIVE`, `GET_UP`, `HOLD`.
 
 - `READY` : il se place sur la ligne, suit l'angle du ballon.
 - `DIVE` : il plonge latéralement ; sa zone de couverture devient une bande
-  verticale (18 × 44 pixels à l'écran), sa vitesse de déplacement est ~3,4×
+  verticale (18 × 44 pixels à l'écran), sa vitesse de déplacement est ~1,25×
   sa marche. La direction est **verrouillée** jusqu'à la chute.
 - `GET_UP` : il reste au sol ~30 ticks avant de pouvoir bouger à nouveau.
 - `HOLD` : il a le ballon à la main, attend quelques ticks puis dégage long.

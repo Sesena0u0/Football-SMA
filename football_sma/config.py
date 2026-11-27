@@ -74,6 +74,7 @@ class SimConfig:
     tackle_cooldown: int = 10
     tackle_chance: float = 0.30
     tackle_def_bonus: float = 0.15
+    gk_dive_speed_factor: float = 1.25
 
     # --- Seuils tactiques ----------------------------------------------------
     min_shot_xg: float = 0.12
@@ -191,6 +192,7 @@ class SimConfig:
         ball_data = data.get("ball", {})
         sim_data = data.get("simulation", {})
         duel_data = data.get("duels", {})
+        goalkeeper_data = data.get("goalkeeper", {})
         tactical_data = data.get("tactics", {})
 
         width = float(field_data.get("width", 800.0))
@@ -301,6 +303,9 @@ class SimConfig:
             tackle_cooldown=int(duel_data.get("tackle_cooldown", 10)),
             tackle_chance=float(duel_data.get("tackle_chance", 0.30)),
             tackle_def_bonus=float(duel_data.get("tackle_def_bonus", 0.15)),
+            gk_dive_speed_factor=float(
+                goalkeeper_data.get("dive_speed_factor", 1.25)
+            ),
             min_shot_xg=float(tactical_data.get("min_shot_xg", 0.12)),
             min_pass_score=float(tactical_data.get("min_pass_score", 0.52)),
             max_ticks=int(sim_data.get("max_ticks", 2000)),

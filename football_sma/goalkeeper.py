@@ -45,14 +45,48 @@ def predicted_crossing(agent: "PlayerAgent") -> tuple[float, float, float] | Non
     return (goal_x, y, time)
 
 
+def _projected_threat(agent: "PlayerAgent", ticks: float = 4.0) -> tuple[float, float]:
+    """Point d'attaque anticipé : ballon ou porteur dans quelques ticks."""
+    model = agent.model
+    ball = model.ball
+    cfg = model.cfg
+    x, y = ball.pos
+    if ball.owner is not None and ball.owner.team != agent.team:
+        owner = ball.owner
+        vx = owner.pos[0] - owner.prev_pos[0]
+        vy = owner.pos[1] - owner.prev_pos[1]
+        x += vx * ticks
+        y += vy * ticks
+    elif ball.owner is None:
+        x += ball.velocity[0] * ticks * 0.55
+        y += ball.velocity[1] * ticks * 0.55
+    return (
+        _clamp(x, agent.radius, cfg.width - agent.radius),
+        _clamp(y, agent.radius, cfg.height - agent.radius),
+    )
+
+
 def goal_position(agent: "PlayerAgent") -> tuple[float, float]:
+    """Placement en arc : couvre l'angle, sans suivre bêtement le y du ballon."""
     cfg = agent.model.cfg
-    ball = agent.model.ball.pos
     goal_x = cfg.own_goal_x(agent.team)
     center_y = cfg.height / 2.0
-    # Se place légèrement devant sa ligne et suit l'angle du ballon.
-    x = goal_x + agent.attack_sign * 9.0
-    y = center_y + (ball[1] - center_y) * 0.58
+    threat = _projected_threat(agent)
+    distance = math.hypot(threat[0] - goal_x, threat[1] - center_y)
+
+    # Plus le danger est loin, plus le gardien sort un peu (sweeper), mais
+    # jamais très loin de sa ligne. Le déplacement décrit donc un arc.
+    depth = _clamp(distance * 0.11, 8.0, 38.0)
+    x = goal_x + agent.attack_sign * depth
+
+    # Le gardien se place sur la bissectrice de l'angle ballon-but : il se
+    # décale vers le ballon, mais beaucoup moins que le y brut du ballon.
+    shift = 0.0
+    if distance > 1.0:
+        shift = (depth / distance) * 1.15
+    shift = min(0.18, shift)
+    y = center_y + (threat[1] - center_y) * shift
+
     return (
         _clamp(x, agent.radius, cfg.width - agent.radius),
         _clamp(y, cfg.goal_top + 10.0, cfg.goal_bottom - 10.0),
@@ -187,7 +221,7 @@ def execute(agent: "PlayerAgent", action: Action) -> None:
         dx = target[0] - agent.pos[0]
         dy = target[1] - agent.pos[1]
         distance = math.hypot(dx, dy) or 1.0
-        step = min(agent.speed * 3.4, distance)
+        step = min(agent.speed * agent.model.cfg.gk_dive_speed_factor, distance)
         agent.model.space.move_agent(
             agent,
             agent._clamp(

@@ -76,7 +76,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-76 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+78 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien et un smoke test
 des expériences.

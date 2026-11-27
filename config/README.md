@@ -184,7 +184,8 @@ Le gardien possède un état visible :
 
 Il peut capter, parer (le ballon repart selon le point de contact et la
 puissance), ou dégager longuement. Ses attributs `reflexes`, `handling`,
-`diving` et `gk_positioning` déterminent ses chances.
+`diving` et `gk_positioning` déterminent ses chances. La vitesse du plongeon est
+réglable via `"goalkeeper": {"dive_speed_factor": 1.25}`.
 
 ## Jeu plus lent
 

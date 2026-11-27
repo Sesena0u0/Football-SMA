@@ -28,6 +28,14 @@ porteur sauf pendant une passe ou un tir.
 - Red attaque vers la droite, Blue vers la gauche.
 - Perception locale : position du ballon, porteur, adversaire le plus proche,
   coéquipier le plus utile, zone, distance au but.
+- Chaque joueur possède des attributs (0–100) : vitesse, force, technique,
+  passe courte/longue, vision, finition, puissance de tir, composure, défense,
+  réflexes/handling/diving pour le gardien.
+- La vitesse d'une passe ou d'un tir est calculée à partir de ces attributs et de
+  la physique du ballon (masse, friction, rebond, vitesse maximale), pas d'une
+  constante globale.
+- Le gardien a des états `READY`, `DIVE`, `GET_UP`, `HOLD` ; il peut sortir,
+  capter à la main, plonger latéralement, parer ou dégager.
 - Possession : un joueur capture le ballon s'il est le plus proche dans un rayon
   de 17 unités ; le ballon est alors collé devant lui.
 - Passe/tir : le ballon est libéré avec une vitesse et une friction ; il peut
