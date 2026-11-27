@@ -237,9 +237,19 @@ class Viewer:
                 gk_w = max(10, int(18 * self.scale))
                 gk_h = max(22, int(44 * self.scale))
                 if player.gk_state == "GET_UP":
+                    # Le gardien est au sol : on garde la silhouette latérale
+                    # rectangulaire (pas d'ellipse horizontale/ovale).
                     rect = pygame.Rect(x - gk_w // 2, y - gk_h // 2, gk_w, gk_h)
-                    pygame.draw.ellipse(self.screen, color, rect)
-                    pygame.draw.ellipse(self.screen, (20, 20, 20), rect, 2)
+                    pygame.draw.rect(
+                        self.screen, color, rect, border_radius=max(3, gk_w // 2)
+                    )
+                    pygame.draw.rect(
+                        self.screen,
+                        (20, 20, 20),
+                        rect,
+                        2,
+                        border_radius=max(3, gk_w // 2),
+                    )
                 elif player.gk_state == "DIVE" or player.gk_anim_ticks > 0:
                     dive_dir = getattr(player, "gk_dive_dir", 0)
                     if self.gk_dive_sprite is not None:

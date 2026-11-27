@@ -29,7 +29,7 @@ from .ball import Ball
 from .config import SimConfig
 from .messages import MessageBus
 from .planning import PlannedAction
-from . import duels, kick, tactics
+from . import duels, goalkeeper as goalkeeper_module, kick, tactics
 
 
 class SoccerModel(mesa.Model):
@@ -309,6 +309,10 @@ class SoccerModel(mesa.Model):
 
     def gk_claim(self, goalkeeper: PlayerAgent, is_save: bool = False) -> None:
         ball = self.ball
+        # Les mains ne sont autorisées que dans la surface.
+        if not goalkeeper_module.in_own_box(goalkeeper, ball.pos):
+            self.gk_block(goalkeeper)
+            return
         ball.attach_to(goalkeeper)
         goalkeeper.gk_state = "HOLD"
         goalkeeper.gk_hold = 6
@@ -320,6 +324,20 @@ class SoccerModel(mesa.Model):
         self.active_pass = None
         self.stats["captures"] += 1
         self._attach_ball_to_owner()
+
+    def gk_block(self, goalkeeper: PlayerAgent) -> None:
+        """Blocage aux pieds/corps hors de la surface, sans utiliser les mains."""
+        ball = self.ball
+        away = 1.0 if goalkeeper.team == "Red" else -1.0
+        ball.owner = None
+        ball.is_shot = False
+        ball.shot_target = None
+        ball.last_touch = goalkeeper
+        ball.loose_lock = 1
+        ball.kick_cooldown = 2
+        ball.velocity = [away * 5.0, self.prng.uniform(-1.0, 1.0)]
+        self.stats["gk_blocks"] += 1
+        self.last_owner = None
 
     def gk_parry(self, goalkeeper: PlayerAgent) -> None:
         ball = self.ball
@@ -991,6 +1009,7 @@ class SoccerModel(mesa.Model):
             "saves": self.stats["saves"],
             "parries": self.stats["parries"],
             "gk_claims": self.stats["gk_claims"],
+            "gk_blocks": self.stats["gk_blocks"],
             "xg_sum": self.stats["xg_sum"],
             "xg_avg": self.stats["xg_sum"] / self.stats["shots"] if self.stats["shots"] else 0.0,
             "bad_shots": self.stats["bad_shots"],

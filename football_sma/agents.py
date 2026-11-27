@@ -366,6 +366,82 @@ class PlayerAgent(mesa.Agent):
         )
         return opponent is not None and distance < 62.0 and option.space > 24.0
 
+    def _opponent_goalkeeper(self):
+        return next(
+            (p for p in self.model.team_players[self.opponent_team] if p.role == "GK"),
+            None,
+        )
+
+    def should_shoot(self) -> bool:
+        if not self.has_ball:
+            return False
+        shot = self.shot_quality()
+        cfg = self.model.cfg
+        if shot.defenders_in_cone > 2:
+            return False
+
+        goalkeeper = self._opponent_goalkeeper()
+        goal_x = cfg.opponent_goal_x(self.team)
+        gk_off_line = (
+            goalkeeper is not None
+            and abs(goalkeeper.pos[0] - goal_x) > 28.0
+        )
+        urgency = float(getattr(self.model, "attack_urgency", 0.0))
+
+        # Tir de loin acceptable seulement si le gardien est sorti, si l'équipe
+        # est pressée par le temps, ou si la qualité est vraiment élevée.
+        if (
+            shot.xg >= cfg.min_shot_xg
+            and (shot.distance < 230.0 or gk_off_line or urgency > 0.70)
+        ):
+            return True
+        if shot.distance < 170.0 and shot.xg >= 0.07:
+            return True
+        if gk_off_line and shot.distance < 340.0 and shot.xg >= 0.05:
+            return True
+
+        # Sinon, comparer avec la possibilité d'avancer en dribble.
+        dribble = self.best_dribble_option()
+        if (
+            shot.distance > 180.0
+            and dribble is not None
+            and dribble.score > 0.60
+            and not gk_off_line
+            and urgency < 0.65
+        ):
+            return False
+        return False
+
+    def should_round_keeper(self) -> bool:
+        if not self.has_ball:
+            return False
+        goalkeeper = self._opponent_goalkeeper()
+        if goalkeeper is None:
+            return False
+        goal_x = self.model.cfg.opponent_goal_x(self.team)
+        gk_from_goal = abs(goalkeeper.pos[0] - goal_x)
+        if gk_from_goal < 28.0 or self.goal_distance > 230.0:
+            return False
+        option = self.best_dribble_option()
+        if option is None or option.name not in ("LEFT", "RIGHT", "CUT_LEFT", "CUT_RIGHT"):
+            return False
+        return option.space > 26.0
+
+    def round_keeper_target(self) -> tuple[float, float]:
+        cfg = self.model.cfg
+        goalkeeper = self._opponent_goalkeeper()
+        goal_x = cfg.opponent_goal_x(self.team)
+        center_y = cfg.height / 2.0
+        if goalkeeper is None:
+            return (goal_x, center_y)
+        side = 1.0 if goalkeeper.pos[1] >= center_y else -1.0
+        target_y = center_y + side * (cfg.goal_width / 2.0 - 18.0)
+        target_x = goal_x - self.attack_sign * 32.0
+        return (
+            max(self.radius, min(cfg.width - self.radius, target_x)),
+            max(self.radius, min(cfg.height - self.radius, target_y)),
+        )
+
     def tactical_scores(self) -> tactics.TacticalScores:
         return tactics.TacticalScores(
             shot=self.shot_quality(),
@@ -678,16 +754,11 @@ class PlayerAgent(mesa.Agent):
             return Action("DRIBBLE")
 
         if intention == "SCORE":
-            urgency = float(getattr(self.model, "attack_urgency", 0.0))
-            threshold = cfg.min_shot_xg * (0.78 if urgency > 0.65 else 1.0)
-            if (
-                shot.xg >= threshold
-                and shot.defenders_in_cone <= 2
-            ) or (
-                shot.distance < 190.0
-                and shot.defenders_in_cone <= 1
-                and shot.xg >= max(0.05, threshold * 0.5)
-            ):
+            if self.should_round_keeper():
+                return Action(
+                    "ROUND_KEEPER", target_pos=self.round_keeper_target()
+                )
+            if self.should_shoot():
                 return Action("SHOOT")
             if option is not None and option.score >= cfg.min_pass_score:
                 return Action("PASS")
@@ -1003,6 +1074,9 @@ class PlayerAgent(mesa.Agent):
                 self._move_toward(target)
             elif self.has_ball:
                 self._move_toward(self._dribble_target())
+        elif action.name == "ROUND_KEEPER":
+            target = action.target_pos or self.round_keeper_target()
+            self._move_toward(target)
         elif action.name == "PASS":
             option = self.best_pass_option()
             if self.has_ball and option is not None:

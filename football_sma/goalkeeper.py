@@ -97,8 +97,12 @@ def in_own_box(agent: "PlayerAgent", position: tuple[float, float] | None = None
     cfg = agent.model.cfg
     px, py = position or agent.pos
     goal_x = cfg.own_goal_x(agent.team)
-    return abs(px - goal_x) <= 115.0 and (
-        cfg.goal_top - 20.0 <= py <= cfg.goal_bottom + 20.0
+    box_w = cfg.width * cfg.gk_hand_area_width_factor
+    box_h = cfg.height * cfg.gk_hand_area_height_factor
+    return abs(px - goal_x) <= box_w and (
+        cfg.height / 2.0 - box_h / 2.0
+        <= py
+        <= cfg.height / 2.0 + box_h / 2.0
     )
 
 
@@ -152,6 +156,17 @@ def decide(agent: "PlayerAgent") -> Action:
         return Action("GK_GET_UP")
 
     # Un tir arrive : plonger si la trajectoire est atteignable.
+    distance_ball = math.hypot(ball.pos[0] - agent.pos[0], ball.pos[1] - agent.pos[1])
+    opponent_owner = ball.owner is not None and ball.owner.team != agent.team
+
+    # 1-contre-1 dans la surface : le gardien peut sortir pour fermer l'angle.
+    if (
+        opponent_owner
+        and in_own_box(agent, ball.pos)
+        and distance_ball <= agent.model.cfg.gk_rush_distance
+    ):
+        return Action("GK_RUSH" if distance_ball > 30.0 else "GK_CATCH")
+
     if ball.is_shot and ball.owner is None:
         crossing = predicted_crossing(agent)
         if crossing is not None:
@@ -163,12 +178,10 @@ def decide(agent: "PlayerAgent") -> Action:
                     "GK_DIVE",
                     target_pos=(agent.model.cfg.own_goal_x(agent.team), target_y),
                 )
-    distance_ball = math.hypot(ball.pos[0] - agent.pos[0], ball.pos[1] - agent.pos[1])
-    opponent_owner = ball.owner is not None and ball.owner.team != agent.team
     if in_own_box(agent, ball.pos) and (ball.owner is None or opponent_owner):
         if distance_ball <= 30.0:
             return Action("GK_CATCH")
-        if distance_ball <= 95.0:
+        if distance_ball <= agent.model.cfg.gk_rush_distance:
             return Action("GK_ADVANCE")
 
     return Action("GK_POSITION")
@@ -192,6 +205,18 @@ def execute(agent: "PlayerAgent", action: Action) -> None:
             and (ball.owner is None or ball.owner.team != agent.team)
         ):
             model.gk_claim(agent)
+    elif action.name == "GK_RUSH":
+        target = (ball.pos[0], ball.pos[1])
+        agent._move_toward(target)
+        # Le gardien n'utilise les mains que dans sa surface ; sinon, blocage.
+        if (
+            math.hypot(ball.pos[0] - agent.pos[0], ball.pos[1] - agent.pos[1]) <= 28.0
+            and (ball.owner is None or ball.owner.team != agent.team)
+        ):
+            if in_own_box(agent, ball.pos):
+                model.gk_claim(agent)
+            else:
+                model.gk_block(agent)
     elif action.name == "GK_CATCH":
         if (
             math.hypot(ball.pos[0] - agent.pos[0], ball.pos[1] - agent.pos[1]) <= 32.0

@@ -80,6 +80,10 @@ class SimConfig:
     tackle_chance: float = 0.30
     tackle_def_bonus: float = 0.15
     gk_dive_speed_factor: float = 1.25
+    gk_rush_distance: float = 95.0
+    gk_rush_speed_factor: float = 1.30
+    gk_hand_area_width_factor: float = 0.18
+    gk_hand_area_height_factor: float = 0.46
 
     # --- Duels / récupération du ballon -------------------------------------
     duel_contact_margin: float = 6.0
@@ -331,6 +335,16 @@ class SimConfig:
             tackle_def_bonus=float(duel_data.get("tackle_def_bonus", 0.15)),
             gk_dive_speed_factor=float(
                 goalkeeper_data.get("dive_speed_factor", 1.25)
+            ),
+            gk_rush_distance=float(goalkeeper_data.get("rush_distance", 95.0)),
+            gk_rush_speed_factor=float(
+                goalkeeper_data.get("rush_speed_factor", 1.30)
+            ),
+            gk_hand_area_width_factor=float(
+                goalkeeper_data.get("hand_area_width_factor", 0.18)
+            ),
+            gk_hand_area_height_factor=float(
+                goalkeeper_data.get("hand_area_height_factor", 0.46)
             ),
             duel_contact_margin=float(duel_data.get("contact_margin", 6.0)),
             duel_cooldown=int(duel_data.get("cooldown", 12)),

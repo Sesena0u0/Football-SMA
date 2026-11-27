@@ -131,19 +131,11 @@ RuleFactory = Callable[["PlayerAgent"], Action]
 
 
 def _shoot_if_good(agent: "PlayerAgent") -> bool:
-    if not agent.has_ball:
-        return False
-    quality = agent.shot_quality()
-    urgency = float(getattr(agent.model, "attack_urgency", 0.0))
-    threshold = agent.model.cfg.min_shot_xg * (0.78 if urgency > 0.65 else 1.0)
-    if quality.xg >= threshold and quality.defenders_in_cone <= 2:
-        return True
-    # Tir de près malgré un défenseur : acceptable dans la surface.
-    return (
-        quality.distance < 190.0
-        and quality.defenders_in_cone <= 1
-        and quality.xg >= max(0.05, threshold * 0.5)
-    )
+    return agent.should_shoot()
+
+
+def _round_keeper_if_possible(agent: "PlayerAgent") -> bool:
+    return agent.should_round_keeper()
 
 
 def _pass_if_pressed(agent: "PlayerAgent") -> bool:
@@ -208,6 +200,7 @@ def _maintain_shape(agent: "PlayerAgent") -> bool:
 # (nom, condition, fabrique d'action, priorité)
 RULES: tuple[tuple[str, RuleCondition, RuleFactory, int], ...] = (
     ("gk_clear", _gk_clear, lambda a: Action("PASS"), 98),
+    ("round_keeper", _round_keeper_if_possible, lambda a: Action("ROUND_KEEPER"), 101),
     ("shoot_if_good", _shoot_if_good, lambda a: Action("SHOOT"), 100),
     ("pass_if_better", _pass_if_better, lambda a: Action("PASS"), 92),
     ("pass_if_pressed", _pass_if_pressed, lambda a: Action("PASS"), 84),

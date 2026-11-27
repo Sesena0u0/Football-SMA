@@ -1,0 +1,79 @@
+import math
+
+from conftest import player
+
+from football_sma import goalkeeper
+from football_sma.behaviours import Action
+
+
+def _setup_carrier(model, x=700.0):
+    carrier = player(model, "Red", "MID")
+    model.space.move_agent(carrier, (x, 250.0))
+    model.ball.owner = carrier
+    model.ball.touch_cooldown = 0
+    return carrier
+
+
+def test_does_not_shoot_too_early(factory):
+    model = factory("bdi_plan")
+    carrier = _setup_carrier(model, x=400.0)
+    # Tous les défenseurs sont loin : le joueur doit pouvoir avancer.
+    for opponent in model.team_players["Blue"]:
+        if opponent.role != "GK":
+            model.space.move_agent(opponent, (100.0, 400.0))
+    assert not carrier.should_shoot()
+
+
+def test_shoots_when_close(factory):
+    model = factory("bdi_plan")
+    carrier = _setup_carrier(model, x=700.0)
+    for opponent in model.team_players["Blue"]:
+        if opponent.role != "GK":
+            model.space.move_agent(opponent, (100.0, 400.0))
+    assert carrier.should_shoot()
+
+
+def test_rounds_keeper_when_keeper_is_out(factory):
+    model = factory("bdi_plan")
+    carrier = _setup_carrier(model, x=700.0)
+    gk = next(p for p in model.team_players["Blue"] if p.role == "GK")
+    model.space.move_agent(gk, (650.0, 250.0))
+    for opponent in model.team_players["Blue"]:
+        if opponent is not gk:
+            model.space.move_agent(opponent, (100.0, 400.0))
+    assert carrier.should_round_keeper()
+    target = carrier.round_keeper_target()
+    carrier.execute(Action("ROUND_KEEPER", target_pos=target))
+    assert carrier.pos != (700.0, 250.0)
+
+
+def test_goalkeeper_rushing_in_box(factory):
+    model = factory("bdi_plan")
+    gk = next(p for p in model.team_players["Red"] if p.role == "GK")
+    attacker = player(model, "Blue", "MID")
+    model.space.move_agent(attacker, (70.0, 250.0))
+    model.ball.attach_to(attacker)
+    model.space.move_agent(model.ball, (70.0, 250.0))
+    action = goalkeeper.decide(gk)
+    assert action.name in ("GK_RUSH", "GK_CATCH", "GK_ADVANCE")
+
+
+def test_goalkeeper_does_not_handle_outside_box(factory):
+    model = factory("bdi_plan")
+    gk = next(p for p in model.team_players["Red"] if p.role == "GK")
+    model.space.move_agent(gk, (250.0, 250.0))  # hors surface
+    model.ball.owner = None
+    model.ball.pos = (250.0, 250.0)
+    model.gk_claim(gk)
+    assert not gk.has_ball
+    assert model.stats["gk_blocks"] >= 1
+
+
+def test_goalkeeper_hands_inside_box(factory):
+    model = factory("bdi_plan")
+    gk = next(p for p in model.team_players["Red"] if p.role == "GK")
+    model.space.move_agent(gk, (15.0, 250.0))
+    model.ball.owner = None
+    model.ball.pos = (15.0, 250.0)
+    model.gk_claim(gk)
+    assert gk.has_ball
