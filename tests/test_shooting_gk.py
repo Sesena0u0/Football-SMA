@@ -4,6 +4,8 @@ from conftest import player
 
 from football_sma import goalkeeper
 from football_sma.behaviours import Action
+from football_sma.config import SimConfig
+from football_sma.model import SoccerModel
 
 
 def _setup_carrier(model, x=700.0):
@@ -12,6 +14,36 @@ def _setup_carrier(model, x=700.0):
     model.ball.owner = carrier
     model.ball.touch_cooldown = 0
     return carrier
+
+
+def test_11v11_does_not_shoot_from_midfield():
+    model = SoccerModel(SimConfig.from_json("config/11v11_grand.json"))
+    carrier = player(model, "Red", "MID")
+    model.space.move_agent(carrier, (800.0, 450.0))  # loin du but
+    model.ball.owner = carrier
+    model.ball.touch_cooldown = 0
+    assert not carrier.should_shoot()
+
+
+def test_11v11_shoots_close_to_goal():
+    model = SoccerModel(SimConfig.from_json("config/11v11_grand.json"))
+    carrier = player(model, "Red", "FWD")
+    model.space.move_agent(carrier, (1500.0, 450.0))
+    model.ball.owner = carrier
+    model.ball.touch_cooldown = 0
+    assert carrier.should_shoot()
+
+
+def test_plan_shot_is_rejected_from_far():
+    model = SoccerModel(SimConfig.from_json("config/11v11_grand.json"))
+    carrier = player(model, "Red", "MID")
+    model.space.move_agent(carrier, (800.0, 450.0))
+    model.ball.owner = carrier
+    model.ball.touch_cooldown = 0
+    carrier.current_plan = ["SHOOT"]
+    carrier.plan_computed_for = "SCORE"
+    action = carrier.action_from_plan()
+    assert action.name != "SHOOT"
 
 
 def test_does_not_shoot_too_early(factory):

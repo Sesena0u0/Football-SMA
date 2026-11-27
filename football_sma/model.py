@@ -725,6 +725,7 @@ class SoccerModel(mesa.Model):
         self.last_shot_tick = self.match_tick
         self.stats["shots"] += 1
         self.stats["xg_sum"] += quality.xg
+        self.stats["shot_distance_sum"] += distance
         self.active_pass = None
         shooter.last_shot_distance = distance
         shooter.last_shot_xg = quality.xg
@@ -1006,6 +1007,11 @@ class SoccerModel(mesa.Model):
             ),
             "shots": self.stats["shots"],
             "shots_on_target": self.stats["shots_on_target"],
+            "avg_shot_distance": (
+                self.stats["shot_distance_sum"] / self.stats["shots"]
+                if self.stats["shots"]
+                else 0.0
+            ),
             "saves": self.stats["saves"],
             "parries": self.stats["parries"],
             "gk_claims": self.stats["gk_claims"],

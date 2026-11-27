@@ -11,11 +11,12 @@ Aucune logique de jeu ici.
 
 from __future__ import annotations
 
-from pathlib import Path
+import math
 
 import pygame
 
 from .config import MODE_LABELS
+from .sprites import SpriteBank, direction_from_velocity
 
 
 class Viewer:
@@ -68,15 +69,13 @@ class Viewer:
         self.cam_y = 0.0
         self._camera_ready = False
 
-        self.gk_dive_sprite = None
-        sprite_path = Path("assets/gk_dive.png")
-        if sprite_path.exists():
-            try:
-                self.gk_dive_sprite = pygame.image.load(
-                    str(sprite_path)
-                ).convert_alpha()
-            except pygame.error:
-                self.gk_dive_sprite = None
+        # Habillage pixel art : joueurs, gardien et ballon uniquement.
+        # Le terrain reste dessiné à la main plus bas dans ``draw``.
+        self.sprites = SpriteBank()
+        self.facing: dict[int, str] = {}
+        self._shadow_cache: dict[tuple[int, int], pygame.Surface] = {}
+        self._prev_ball_pos = model.ball.pos
+        self.ball_travel = 0.0
 
     # ------------------------------------------------------------- events
     def handle_events(self) -> bool:
@@ -224,89 +223,197 @@ class Viewer:
             line_w,
         )
 
-        # Joueurs.
-        for player in model.players:
-            x, y = self._p(player.pos)
-            radius = max(3, self._r(player.radius))
-            if player.team == "Red":
-                color = (235, 70, 70)
-            else:
-                color = (70, 120, 235)
-            if player.role == "GK":
-                color = (240, 200, 60) if player.team == "Red" else (90, 190, 230)
-                gk_w = max(10, int(18 * self.scale))
-                gk_h = max(22, int(44 * self.scale))
-                if player.gk_state == "GET_UP":
-                    # Le gardien est au sol : on garde la silhouette latérale
-                    # rectangulaire (pas d'ellipse horizontale/ovale).
-                    rect = pygame.Rect(x - gk_w // 2, y - gk_h // 2, gk_w, gk_h)
-                    pygame.draw.rect(
-                        self.screen, color, rect, border_radius=max(3, gk_w // 2)
-                    )
-                    pygame.draw.rect(
-                        self.screen,
-                        (20, 20, 20),
-                        rect,
-                        2,
-                        border_radius=max(3, gk_w // 2),
-                    )
-                elif player.gk_state == "DIVE" or player.gk_anim_ticks > 0:
-                    dive_dir = getattr(player, "gk_dive_dir", 0)
-                    if self.gk_dive_sprite is not None:
-                        image = pygame.transform.smoothscale(
-                            self.gk_dive_sprite, (gk_w, gk_h)
-                        )
-                        image = pygame.transform.flip(image, dive_dir < 0, False)
-                        self.screen.blit(image, image.get_rect(center=(x, y)))
-                    else:
-                        if dive_dir > 0:
-                            rect = pygame.Rect(x - gk_w // 2, y - 6, gk_w, gk_h)
-                        elif dive_dir < 0:
-                            rect = pygame.Rect(
-                                x - gk_w // 2, y - gk_h + 6, gk_w, gk_h
-                            )
-                        else:
-                            rect = pygame.Rect(
-                                x - gk_w // 2, y - gk_h // 2, gk_w, gk_h
-                            )
-                        pygame.draw.rect(
-                            self.screen, color, rect, border_radius=max(3, gk_w // 2)
-                        )
-                        pygame.draw.rect(
-                            self.screen,
-                            (20, 20, 20),
-                            rect,
-                            2,
-                            border_radius=max(3, gk_w // 2),
-                        )
-                else:
-                    pygame.draw.circle(self.screen, color, (x, y), radius)
-                    pygame.draw.circle(self.screen, (20, 20, 20), (x, y), radius, 2)
-            else:
-                pygame.draw.circle(self.screen, color, (x, y), radius)
-                pygame.draw.circle(self.screen, (20, 20, 20), (x, y), radius, 2)
+        # Joueurs et ballon triés par profondeur. On utilise la ligne des pieds
+        # réellement dessinée, pas le centre du cercle : les sprites 16×16 ont
+        # une marge transparente en bas. Le ballon est comparé par son bas de
+        # sprite, sinon il reste artificiellement derrière les jambes.
+        entities: list[tuple[float, int, object | None]] = [
+            (player.pos[1] + player.radius * 0.4, 1, player)
+            for player in model.players
+        ]
+        entities.append((model.ball.pos[1] + 6.0, 0, None))
+        entities.sort(key=lambda item: (item[0], item[1]))
 
-            if self.show_info and self.scale > 0.5:
-                suffix = ""
-                if player.role == "GK":
-                    suffix = f" {player.gk_state}"
-                    if player.gk_save_type:
-                        suffix += f"/{player.gk_save_type}"
-                label = self.small.render(
-                    f"{player.role}{player.slot}{suffix}", True, (255, 255, 255)
-                )
-                self.screen.blit(label, (x - 12, y - radius - 14))
-
-        bx, by = self._p(model.ball.pos)
-        ball_r = max(2, self._r(cfg.ball_radius))
-        pygame.draw.circle(self.screen, (255, 255, 255), (bx, by), ball_r)
-        pygame.draw.circle(self.screen, (10, 10, 10), (bx, by), ball_r, 1)
+        for _, _, player in entities:
+            if player is None:
+                self._draw_ball()
+            else:
+                self._draw_player(player)
 
         self._draw_hud()
+
+    # ------------------------------------------------------------ sprites
+    def _goal_team(self) -> str | None:
+        """Équipe qui vient de marquer (pour l'animation de célébration)."""
+        events = self.model.goal_events
+        if not events:
+            return None
+        event = events[-1]
+        age = self.model.match_tick - int(event["tick"])
+        if 0 <= age <= 55:
+            return str(event["team"])
+        return None
+
+    def _player_size(self) -> int:
+        return max(11, int(34 * self.scale))
+
+    def _shadow(self, width: int, height: int) -> pygame.Surface:
+        key = (width, height)
+        cached = self._shadow_cache.get(key)
+        if cached is None:
+            cached = pygame.Surface((width, height), pygame.SRCALPHA)
+            pygame.draw.ellipse(cached, (0, 0, 0, 70), cached.get_rect())
+            self._shadow_cache[key] = cached
+        return cached
+
+    def _player_anim(
+        self,
+        player,
+        facing: str,
+        speed: float,
+        celebrate: bool,
+    ) -> tuple[str, str, int, int]:
+        """Retourne (pose, direction, index de frame, rotation)."""
+        tick = self.model.match_tick
+
+        if celebrate:
+            return "celebrate", facing, (tick // 5) % 4, 0
+
+        if player.role == "GK":
+            state = player.gk_state
+            dive_dir = getattr(player, "gk_dive_dir", 0)
+            direction = (
+                "down" if dive_dir > 0 else "up" if dive_dir < 0 else "right"
+            )
+            angle = -90 if direction in ("up", "down") else 0
+            if state == "DIVE":
+                progress = max(0, min(2, (12 - player.gk_anim_ticks) // 4))
+                return "dive", direction, progress, angle
+            if state == "GET_UP":
+                return "dive", direction, 2, angle
+            if state == "HOLD":
+                return "catch", facing, (tick // 8) % 2, 0
+
+        if getattr(player, "duel_state", "NONE") in ("STUMBLE", "FALL"):
+            index = 2 if player.duel_state == "FALL" else 1
+            return "tackle", facing, index, 0
+
+        elapsed = tick - getattr(player, "last_action_tick", -999)
+        action = player.last_action_name or ""
+        if 0 <= elapsed <= 7 and player.role != "GK":
+            if action in ("PASS", "SHOT"):
+                return "kick", facing, min(2, elapsed // 2), 0
+
+        if speed > 0.25:
+            interval = max(3, int(11 / max(speed, 0.6)))
+            return "run", facing, (tick // interval + player.unique_id) % 4, 0
+        return "idle", facing, (tick // 26 + player.unique_id) % 2, 0
+
+    def _draw_player(self, player) -> None:
+        x, y = self._p(player.pos)
+        size = self._player_size()
+        speed = math.hypot(player.velocity[0], player.velocity[1])
+        default_facing = "right" if player.team == "Red" else "left"
+        facing = self.facing.get(player.unique_id, default_facing)
+        if speed > 0.15:
+            facing = direction_from_velocity(
+                player.velocity[0], player.velocity[1], facing
+            )
+            self.facing[player.unique_id] = facing
+
+        celebrate = self._goal_team() == player.team
+        kind = "keeper" if player.role == "GK" else "player"
+        pose, direction, index, angle = self._player_anim(
+            player, facing, speed, celebrate
+        )
+        image = self.sprites.player_frame(
+            kind, player.team, pose, direction, index, size, angle
+        )
+
+        # Ombre commune au sprite et au repli vectoriel.
+        self.screen.blit(
+            self._shadow(max(6, int(size * 0.62)), max(3, int(size * 0.20))),
+            (x - max(6, int(size * 0.62)) // 2, y + int(size * 0.08)),
+        )
+
+        if image is None:
+            self._draw_player_fallback(player, x, y)
+        else:
+            rect = image.get_rect(midbottom=(x, y + int(size * 0.25)))
+            self.screen.blit(image, rect)
+
+        if self.show_info and self.scale > 0.7:
+            suffix = ""
+            if player.role == "GK":
+                suffix = f" {player.gk_state}"
+                if player.gk_save_type:
+                    suffix += f"/{player.gk_save_type}"
+            label = f"{player.role}{player.slot}{suffix}"
+            top = y - int(size * 0.65) - 16
+            shadow = self.small.render(label, True, (20, 20, 20))
+            self.screen.blit(shadow, (x - 12 + 1, top + 1))
+            self.screen.blit(self.small.render(label, True, (255, 255, 255)), (x - 12, top))
+
+    def _draw_player_fallback(self, player, x: int, y: int) -> None:
+        """Ancien rendu vectoriel, conservé si le pack est absent."""
+        radius = max(3, self._r(player.radius))
+        if player.team == "Red":
+            color = (235, 70, 70)
+        else:
+            color = (70, 120, 235)
+        if player.role == "GK":
+            color = (240, 200, 60) if player.team == "Red" else (90, 190, 230)
+            gk_w = max(10, int(18 * self.scale))
+            gk_h = max(22, int(44 * self.scale))
+            rect = pygame.Rect(x - gk_w // 2, y - gk_h // 2, gk_w, gk_h)
+            pygame.draw.rect(
+                self.screen, color, rect, border_radius=max(3, gk_w // 2)
+            )
+            pygame.draw.rect(
+                self.screen,
+                (20, 20, 20),
+                rect,
+                2,
+                border_radius=max(3, gk_w // 2),
+            )
+        else:
+            pygame.draw.circle(self.screen, color, (x, y), radius)
+            pygame.draw.circle(self.screen, (20, 20, 20), (x, y), radius, 2)
+
+    def _draw_ball(self) -> None:
+        ball = self.model.ball
+        dx = ball.pos[0] - self._prev_ball_pos[0]
+        dy = ball.pos[1] - self._prev_ball_pos[1]
+        self.ball_travel += math.hypot(dx, dy)
+        self._prev_ball_pos = ball.pos
+
+        bx, by = self._p(ball.pos)
+        size = max(5, int(16 * self.scale))
+        self.screen.blit(
+            self._shadow(max(4, size), max(2, int(size * 0.4))),
+            (bx - max(4, size) // 2, by + int(size * 0.15)),
+        )
+
+        speed = math.hypot(ball.velocity[0], ball.velocity[1])
+        step = max(6.0, 22.0 - speed * 4.0)
+        frame = int(self.ball_travel / step) % 4
+        image = self.sprites.ball_frame(frame, size)
+        if image is not None:
+            self.screen.blit(image, image.get_rect(center=(bx, by)))
+            return
+
+        ball_r = max(2, self._r(self.model.cfg.ball_radius))
+        pygame.draw.circle(self.screen, (255, 255, 255), (bx, by), ball_r)
+        pygame.draw.circle(self.screen, (10, 10, 10), (bx, by), ball_r, 1)
 
     def _draw_hud(self) -> None:
         model = self.model
         cfg = model.cfg
+        # Barre opaque : évite qu'un sprite proche du bord haut du terrain
+        # déborde dans le HUD. Le terrain lui-même n'est pas modifié.
+        pygame.draw.rect(
+            self.screen, (16, 24, 20), pygame.Rect(0, 0, self.view_w, self.hud_height)
+        )
         score = f"{model.score['Red']} - {model.score['Blue']}"
         title = self.font.render(
             f"{MODE_LABELS.get(cfg.mode, cfg.mode)}   score {score}", True, (255, 255, 255)

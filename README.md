@@ -42,6 +42,20 @@ python main.py --mode hybrid
 Contrôles : `ESPACE` pause, `N` pas à pas, `R` reset, `I` infos, `C` caméra
 (terrain complet / suivi du ballon), `+`/`-` zoom, `ÉCHAP` quitter.
 
+### Habillage pixel art
+
+Les joueurs, le gardien et le ballon utilisent le pack
+[Retro Football Kit](https://leckie1989.itch.io/kit-retro-football) de
+**Leckie Pixel Studio** (`assets/apixelkit/`, échantillon gratuit).
+
+- maillot bleu d'origine, maillot rouge obtenu par échange de palette ;
+- gardien jaune (Red) ou bleu (Blue) ;
+- animations `idle`, `run`, `kick`, `tacle`, `célébration`, plongeon et arrêt ;
+- ballon animé selon la distance parcourue.
+
+Le **terrain reste dessiné par le code** (`viewer.py`), pas par des tuiles.
+Si le pack est absent, le viewer revient automatiquement aux cercles vectoriels.
+
 Autres configurations :
 
 ```bash
@@ -78,10 +92,10 @@ Options utiles :
 python -m pytest -q
 ```
 
-97 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+116 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
-duels), la discipline de poste, le chargement JSON, le gardien et un smoke test
-des expériences.
+duels), la discipline de poste, le chargement JSON, le gardien, les sprites pixel
+art et un smoke test des expériences.
 
 ## Expériences (4 configurations, mêmes graines)
 
@@ -181,4 +195,8 @@ results/           sorties générées
 - Le Q-learning ne s'applique qu'au **porteur** (`PASS`, `DRIBBLE`, `SHOOT`), comme
   demandé par le sujet ; son état inclut pression, ouverture de passe, qualité de
   tir et nombre de défenseurs proches.
+- Un plan `SHOOT` est rejeté si la décision tactique (`should_shoot`) le juge
+  mauvais : les tirs de loin ne sont plus exécutés par la planification seule.
+- Le gardien peut sortir en 1-contre-1 et ne peut utiliser les mains que dans sa
+  surface.
 # footy

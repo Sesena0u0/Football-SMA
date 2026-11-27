@@ -53,3 +53,17 @@ def test_feint_is_available_against_front_defender(factory):
     assert carrier.should_feint()
     carrier.execute(type("A", (), {"name": "FEINT", "target_pos": None})())
     assert carrier.feint_ticks > 0
+
+
+def test_attacker_dribbles_when_lane_is_open(factory):
+    model = factory("bdi_plan")
+    carrier = player(model, "Red", "FWD")
+    model.space.move_agent(carrier, (400.0, 250.0))
+    model.ball.attach_to(carrier)
+    for opponent in model.team_players["Blue"]:
+        if opponent.role != "GK":
+            model.space.move_agent(opponent, (100.0, 450.0))
+    assert carrier.can_break_defense()
+    carrier.intention = "SCORE"
+    action = carrier.action_for_intention()
+    assert action.name == "DRIBBLE"

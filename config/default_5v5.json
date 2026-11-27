@@ -59,10 +59,7 @@
     "Red": [
       {
         "role": "GK",
-        "position": [
-          0.055,
-          0.5
-        ],
+        "position": [0.055, 0.5],
         "speed": 1.8,
         "attributes": {
           "strength": 68,
@@ -80,10 +77,7 @@
       },
       {
         "role": "DEF",
-        "position": [
-          0.23,
-          0.3
-        ],
+        "position": [0.23, 0.3],
         "speed": 2.1,
         "attributes": {
           "pace": 58,
@@ -103,10 +97,7 @@
       },
       {
         "role": "DEF",
-        "position": [
-          0.23,
-          0.7
-        ],
+        "position": [0.23, 0.7],
         "speed": 2.1,
         "attributes": {
           "pace": 58,
@@ -126,10 +117,7 @@
       },
       {
         "role": "MID",
-        "position": [
-          0.43,
-          0.5
-        ],
+        "position": [0.43, 0.5],
         "speed": 2.3,
         "attributes": {
           "pace": 64,
@@ -148,10 +136,7 @@
       },
       {
         "role": "FWD",
-        "position": [
-          0.65,
-          0.5
-        ],
+        "position": [0.65, 0.5],
         "speed": 2.5,
         "attributes": {
           "pace": 74,
@@ -170,10 +155,7 @@
     "Blue": [
       {
         "role": "GK",
-        "position": [
-          0.055,
-          0.5
-        ],
+        "position": [0.055, 0.5],
         "speed": 1.8,
         "attributes": {
           "strength": 68,
@@ -191,10 +173,7 @@
       },
       {
         "role": "DEF",
-        "position": [
-          0.23,
-          0.3
-        ],
+        "position": [0.23, 0.3],
         "speed": 2.1,
         "attributes": {
           "pace": 58,
@@ -214,10 +193,7 @@
       },
       {
         "role": "DEF",
-        "position": [
-          0.23,
-          0.7
-        ],
+        "position": [0.23, 0.7],
         "speed": 2.1,
         "attributes": {
           "pace": 58,
@@ -237,10 +213,7 @@
       },
       {
         "role": "MID",
-        "position": [
-          0.43,
-          0.5
-        ],
+        "position": [0.43, 0.5],
         "speed": 2.3,
         "attributes": {
           "pace": 64,
@@ -259,10 +232,7 @@
       },
       {
         "role": "FWD",
-        "position": [
-          0.65,
-          0.5
-        ],
+        "position": [0.65, 0.5],
         "speed": 2.5,
         "attributes": {
           "pace": 74,

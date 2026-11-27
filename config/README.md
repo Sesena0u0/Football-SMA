@@ -227,6 +227,11 @@ puissance), ou dégager longuement. Ses attributs `reflexes`, `handling`,
 `diving` et `gk_positioning` déterminent ses chances. La vitesse du plongeon est
 réglable via `"goalkeeper": {"dive_speed_factor": 1.25}`.
 
+Il peut aussi sortir en 1-contre-1 dans sa surface (`rush_distance`) et bloquer
+au pied hors de la surface, sans utiliser les mains. Les dimensions de la zone
+où les mains sont autorisées sont réglables via
+`hand_area_width_factor` et `hand_area_height_factor`.
+
 ## Jeu plus lent
 
 `default_5v5.json` est la configuration **lente par défaut** ; `rapide_5v5.json`

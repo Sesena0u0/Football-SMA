@@ -118,6 +118,7 @@ class PlayerAgent(mesa.Agent):
         self.last_reward = 0.0
         self.last_rl_state: Any | None = None
         self.last_action_name: str | None = None
+        self.last_action_tick = -999
 
         # --- Apprentissage ----------------------------------------------
         self.learner: QLearner | None = None
@@ -372,6 +373,18 @@ class PlayerAgent(mesa.Agent):
             None,
         )
 
+    def must_shoot(self) -> bool:
+        """Occasion nette : le porteur ne doit pas la refuser."""
+        if not self.has_ball:
+            return False
+        shot = self.shot_quality()
+        return (
+            shot.defenders_in_cone == 0
+            and shot.distance <= 320.0
+            and shot.angle_deg >= 18.0
+            and shot.xg >= 0.08
+        )
+
     def should_shoot(self) -> bool:
         if not self.has_ball:
             return False
@@ -379,35 +392,41 @@ class PlayerAgent(mesa.Agent):
         cfg = self.model.cfg
         if shot.defenders_in_cone > 2:
             return False
+        if self.must_shoot():
+            return True
 
         goalkeeper = self._opponent_goalkeeper()
         goal_x = cfg.opponent_goal_x(self.team)
-        gk_off_line = (
-            goalkeeper is not None
-            and abs(goalkeeper.pos[0] - goal_x) > 28.0
+        gk_depth = (
+            abs(goalkeeper.pos[0] - goal_x) if goalkeeper is not None else 0.0
         )
+        gk_off_line = gk_depth > max(48.0, cfg.width * 0.07)
         urgency = float(getattr(self.model, "attack_urgency", 0.0))
 
-        # Tir de loin acceptable seulement si le gardien est sorti, si l'équipe
-        # est pressée par le temps, ou si la qualité est vraiment élevée.
+        # Un tir de loin n'est accepté que si la distance reste raisonnable.
+        # L'urgence peut baisser le seuil de qualité, pas supprimer la limite.
+        max_distance = max(180.0, cfg.width * 0.22)
+        if urgency > 0.75:
+            max_distance *= 1.15
         if (
             shot.xg >= cfg.min_shot_xg
-            and (shot.distance < 230.0 or gk_off_line or urgency > 0.70)
+            and shot.distance <= max_distance
+            and (not gk_off_line or shot.distance <= 300.0)
         ):
             return True
         if shot.distance < 170.0 and shot.xg >= 0.07:
             return True
-        if gk_off_line and shot.distance < 340.0 and shot.xg >= 0.05:
+        if gk_off_line and shot.distance < 300.0 and shot.xg >= 0.05:
             return True
 
         # Sinon, comparer avec la possibilité d'avancer en dribble.
         dribble = self.best_dribble_option()
         if (
-            shot.distance > 180.0
+            shot.distance > 170.0
             and dribble is not None
             and dribble.score > 0.60
             and not gk_off_line
-            and urgency < 0.65
+            and urgency < 0.80
         ):
             return False
         return False
@@ -420,12 +439,35 @@ class PlayerAgent(mesa.Agent):
             return False
         goal_x = self.model.cfg.opponent_goal_x(self.team)
         gk_from_goal = abs(goalkeeper.pos[0] - goal_x)
-        if gk_from_goal < 28.0 or self.goal_distance > 230.0:
+        # Sa position de formation n'est pas une « sortie ».
+        if gk_from_goal < max(55.0, self.model.cfg.width * 0.075):
+            return False
+        if self.goal_distance > 230.0:
             return False
         option = self.best_dribble_option()
         if option is None or option.name not in ("LEFT", "RIGHT", "CUT_LEFT", "CUT_RIGHT"):
             return False
         return option.space > 26.0
+
+    def forward_dribble_option(self) -> "tactics.DribbleOption | None":
+        options = tactics.dribble_options(self.model, self)
+        for option in options:
+            if option.name == "FORWARD":
+                return option
+        return None
+
+    def can_break_defense(self) -> bool:
+        """Un couloir devant permet-il de progresser sans passe de sécurité ?"""
+        if not self.has_ball:
+            return False
+        forward = self.forward_dribble_option()
+        if forward is None:
+            return False
+        return (
+            forward.space >= 30.0
+            and forward.progress >= 0.015
+            and forward.score >= 0.55
+        )
 
     def round_keeper_target(self) -> tuple[float, float]:
         cfg = self.model.cfg
@@ -714,6 +756,12 @@ class PlayerAgent(mesa.Agent):
         action_name = PLAN_TO_ACTION.get(name)
         if action_name is None:
             return self.action_for_intention()
+        # Un plan symbolique peut proposer SHOOT, mais la décision tactique
+        # réelle doit confirmer que le tir est raisonnable.
+        if action_name == "SHOOT" and not self.should_shoot():
+            self.current_plan = []
+            self.plan_computed_for = None
+            return self.action_for_intention()
         return Action(action_name)
 
     def build_team_plan(self) -> list[PlannedAction]:
@@ -760,6 +808,8 @@ class PlayerAgent(mesa.Agent):
                 )
             if self.should_shoot():
                 return Action("SHOOT")
+            if self.can_break_defense():
+                return Action("DRIBBLE")
             if option is not None and option.score >= cfg.min_pass_score:
                 return Action("PASS")
             if self.should_feint():
@@ -775,15 +825,18 @@ class PlayerAgent(mesa.Agent):
 
         if intention == "PROGRESS":
             if self.has_ball:
+                if self.can_break_defense():
+                    return Action("DRIBBLE")
                 if option is not None and option.score >= cfg.min_pass_score and (
                     self.pressure == "HIGH"
                     or option.score > dribble + 0.06
                 ):
                     return Action("PASS")
-                if (
-                    shot.xg >= cfg.min_shot_xg
-                    and shot.defenders_in_cone <= 1
-                ):
+                if self.should_round_keeper():
+                    return Action(
+                        "ROUND_KEEPER", target_pos=self.round_keeper_target()
+                    )
+                if self.should_shoot():
                     return Action("SHOOT")
                 if self.should_feint():
                     return Action("FEINT")
@@ -951,6 +1004,10 @@ class PlayerAgent(mesa.Agent):
     def choose_q_action(self, default_action: Action) -> Action:
         if self.learner is None or not self.has_ball:
             return default_action
+        if self.must_shoot():
+            return Action("SHOOT")
+        if self.can_break_defense():
+            return Action("DRIBBLE")
         state = self.rl_state()
         # Tant que la table Q est vide, on garde la décision BDI/plan : la démo
         # reste intelligible avant tout entraînement.
@@ -969,7 +1026,7 @@ class PlayerAgent(mesa.Agent):
             candidates.append("PASS")
         if scores.dribble >= 0.22:
             candidates.append("DRIBBLE")
-        if scores.shot.xg >= 0.06:
+        if scores.shot.xg >= 0.06 and self.should_shoot():
             candidates.append("SHOOT")
         if not candidates:
             return default_action
@@ -1256,6 +1313,7 @@ class PlayerAgent(mesa.Agent):
 
         self.last_rl_state = self.rl_state()
         self.last_action_name = action.name
+        self.last_action_tick = self.model.match_tick
         self.execute(action)
 
         # Consomme la tête de plan quand son effet est réellement obtenu.
@@ -1303,6 +1361,7 @@ class PlayerAgent(mesa.Agent):
         self.last_reward = 0.0
         self.last_rl_state = None
         self.last_action_name = None
+        self.last_action_tick = -999
         self.state = "CHASE"
         self.move_target = self.home_pos
         self.prev_pos = self.home_pos

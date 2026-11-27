@@ -208,8 +208,9 @@ Le gardien est un agent à état : `READY`, `DIVE`, `GET_UP`, `HOLD`.
 Une balle facile est captée ; une balle tendue est parée. La parade part dans la
 direction du point de contact (haut/bas) et peut finir en corner ou revenir dans
 le jeu. Les chances dépendent de `reflexes`, `handling`, `diving` et
-`gk_positioning`. Le rendu peut utiliser `assets/gk_dive.png` et le retourner
-avec `pygame.transform.flip` selon `gk_dive_dir` (une seule image suffit).
+`gk_positioning`. Le rendu utilise les sprites `dive_left` / `dive_right` de
+`assets/apixelkit` (via `sprites.py`) ; le sens du plongeon vient de
+`gk_dive_dir` et l'image est tournée de 90° pour un plongeon vertical.
 
 ## 7. Communication (TP4)
 ```mermaid

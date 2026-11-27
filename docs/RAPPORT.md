@@ -87,6 +87,7 @@ Le diagramme complet est dans `docs/ARCHITECTURE.md`. Les modules sont séparés
 | `messages.py` | performatifs et bus différé |
 | `learning.py` | Q-learning tabulaire |
 | `model.py` | environnement, possession, buts, métriques |
+| `sprites.py` | chargement, recolorisation et cache des sprites pixel art |
 | `viewer.py` | rendu pygame, sans logique de jeu |
 
 L'arbitrage suit l'ordre du sujet : urgence réactive > intention BDI >

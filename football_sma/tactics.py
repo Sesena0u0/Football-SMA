@@ -215,7 +215,7 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
             - pressure_penalty
         )
         expected_completion = clamp(expected_completion, 0.05, 0.97)
-        blocked = lane_clearance < 18.0
+        blocked = lane_clearance < 15.5
         if blocked:
             expected_completion = min(expected_completion, 0.05)
 
@@ -484,11 +484,13 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
             target_progress = 0.45 * home_progress + 0.55 * ball_progress - 0.05
             low, high = 0.10, 0.46
         elif agent.role == "MID":
-            target_progress = 0.45 * home_progress + 0.55 * ball_progress
-            low, high = 0.24, 0.70
+            target_progress = 0.25 * home_progress + 0.75 * ball_progress + 0.08
+            low, high = 0.28, 0.75
         else:
-            target_progress = 0.35 * home_progress + 0.65 * ball_progress + 0.06
-            low, high = 0.45, 0.88
+            # L'attaquant propose une course vers la surface, pas rester
+            # aligné avec le milieu.
+            target_progress = 0.15 * home_progress + 0.85 * ball_progress + 0.28
+            low, high = 0.68, 0.95
         home_weight = 0.72
     elif phase == "defense":
         if agent.role == "DEF":
@@ -514,6 +516,25 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
         home_weight = 0.70
 
     target_progress = clamp(target_progress, low, high)
+
+    if agent.role == "FWD" and not agent.has_ball:
+        # Ligne du dernier défenseur, vue depuis notre propre but.
+        last_defender = 0.0
+        for opponent in model.team_players[agent.opponent_team]:
+            if opponent.role == "GK":
+                continue
+            last_defender = max(
+                last_defender, _progress(model, agent.team, opponent.pos[0])
+            )
+        # On reste juste derrière la ligne, avec une petite course possible
+        # si le ballon est déjà devant.
+        cap = (
+            last_defender - 0.02
+            if ball_progress <= last_defender
+            else max(ball_progress + 0.12, last_defender - 0.02)
+        )
+        target_progress = min(target_progress, cap)
+
     x = agent.own_goal[0] + target_progress * (
         agent.opponent_goal[0] - agent.own_goal[0]
     )
@@ -524,6 +545,11 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
     ) * (1.0 - home_weight)
     if phase == "defense":
         target_y = center_y + (target_y - center_y) * 0.82  # bloc compact
+    if agent.role == "FWD" and not agent.has_ball:
+        # Moins de largeur : l'attaquant reste dans l'axe du but.
+        target_y = center_y + (home_y - center_y) * 0.55 + (
+            ball[1] - center_y
+        ) * 0.20
 
     roam_x, roam_y = getattr(agent, "roam_offset", (0.0, 0.0))
     x += roam_x

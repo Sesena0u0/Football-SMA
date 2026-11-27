@@ -2,6 +2,8 @@ from conftest import player
 
 from football_sma import tactics
 from football_sma.behaviours import production_decision
+from football_sma.config import SimConfig
+from football_sma.model import SoccerModel
 
 
 def _progress(model, team, x):
@@ -82,3 +84,19 @@ def test_pressing_player_is_outfield(factory):
     presser = tactics.pressing_player(model, "Red")
     assert presser is not None
     assert presser.role != "GK"
+
+
+def test_off_ball_forward_stays_behind_last_defender():
+    model = SoccerModel(SimConfig.from_json("config/11v11_grand.json"))
+    forward = player(model, "Red", "FWD")
+    mid = player(model, "Red", "MID")
+    model.space.move_agent(mid, (800.0, 450.0))
+    model.space.move_agent(forward, (1000.0, 300.0))
+    model.ball.owner = mid
+    for opponent in model.team_players["Blue"]:
+        if opponent.role != "GK":
+            model.space.move_agent(opponent, (1000.0, 450.0))
+    target = tactics.role_position(forward)
+    target_progress = (target[0] - 0.0) / model.cfg.width
+    assert target_progress <= 0.63
+    assert abs(target[1] - model.cfg.height / 2.0) < 150.0
