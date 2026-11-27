@@ -35,7 +35,31 @@ pip install -r requirements.txt
 
 Testé avec Python 3.11, Mesa 3.3.1, pygame 2.6.1, numpy, matplotlib.
 
-## Démonstration live
+## Jeu complet (menu)
+
+```bash
+python main.py          # nouveau jeu : accueil, équipes, composition, match
+python main.py --test   # ancien viewer + match immédiat
+```
+
+Le nouveau jeu utilise `teams/` (10 clubs fictifs, 15 joueurs chacun) et ne
+dépend pas de `config/`. Le mode `--test` conserve les configurations et le
+viewer d'origine.
+
+- choix de l’équipe et de l’adversaire ;
+- format de 5v5 à 11v11 ;
+- durée de mi-temps, vitesse de simulation, caméra ;
+- composition avec drag & drop, déplacement des positions sur le terrain,
+  bouton **SWITCH** pour échanger deux joueurs ;
+- changements préparés en match puis appliqués au prochain but ou à la mi-temps ;
+- horloge de match `00:00 → 45:00 → 90:00` (plus de ticks affichés) ;
+- coup d’envoi manuel avec `ESPACE` / clic ;
+- filet déformable, célébration du buteur vers le coin, coéquipiers proches ;
+- changement de côté à la mi-temps.
+
+Crédits : **Sesena** — [github.com/sesena0u0](https://github.com/sesena0u0).
+
+## Démonstration live (ancien viewer)
 
 ```bash
 python main.py --mode hybrid
@@ -94,7 +118,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-122 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+133 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien, les sprites pixel
 art et un smoke test des expériences.

@@ -43,6 +43,7 @@ class Lineup:
     players_per_team: int
     formation_name: str
     starter_ids: list[str] = field(default_factory=list)
+    positions: dict[int, tuple[float, float]] = field(default_factory=dict)
 
     @property
     def slots(self) -> list[Slot]:
@@ -62,6 +63,19 @@ class Lineup:
         starters = self.starters
         return int(round(sum(player.overall for player in starters) / max(1, len(starters))))
 
+    def slot_position(self, index: int) -> tuple[float, float]:
+        if index in self.positions:
+            return self.positions[index]
+        slot = self.slots[index]
+        return (slot.x, slot.y)
+
+    def set_slot_position(self, index: int, x: float, y: float) -> None:
+        if 0 <= index < len(self.slots):
+            self.positions[index] = (
+                max(0.02, min(0.98, x)),
+                max(0.05, min(0.95, y)),
+            )
+
     def slot_player(self, index: int) -> PlayerData | None:
         if 0 <= index < len(self.starter_ids):
             return self.team.player(self.starter_ids[index])
@@ -75,11 +89,27 @@ class Lineup:
             self.starter_ids[old_index] = self.starter_ids[slot_index]
         self.starter_ids[slot_index] = player_id
 
+    def swap_players(self, first_id: str, second_id: str) -> None:
+        first_slot = self.starter_ids.index(first_id) if first_id in self.starter_ids else None
+        second_slot = self.starter_ids.index(second_id) if second_id in self.starter_ids else None
+        if first_slot is not None and second_slot is not None:
+            self.starter_ids[first_slot], self.starter_ids[second_slot] = (
+                self.starter_ids[second_slot],
+                self.starter_ids[first_slot],
+            )
+            return
+        if first_slot is not None:
+            self.starter_ids[first_slot] = second_id
+            return
+        if second_slot is not None:
+            self.starter_ids[second_slot] = first_id
+
     def set_formation(self, name: str) -> None:
         slots = formations_for(self.players_per_team)
         if name not in slots:
             raise ValueError(f"unknown formation {name}")
         self.formation_name = name
+        self.positions.clear()
 
     def auto(self) -> None:
         self.starter_ids = auto_starters(
@@ -107,11 +137,12 @@ class Lineup:
 
     def to_specs(self) -> list[PlayerSpec]:
         specs: list[PlayerSpec] = []
-        for slot, player in zip(self.slots, self.starters):
+        for index, (slot, player) in enumerate(zip(self.slots, self.starters)):
+            x, y = self.slot_position(index)
             specs.append(
                 PlayerSpec(
                     role=slot.role,
-                    position=(slot.x, slot.y),
+                    position=(x, y),
                     speed=player.speed,
                     attributes=player.attributes,
                     name=player.name,

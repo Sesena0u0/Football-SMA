@@ -90,7 +90,7 @@ class PlayerAgent(mesa.Agent):
         self.display_name = name or f"{team} {role}{slot}"
         self.radius = cfg.player_radius
         self.opponent_team = "Blue" if team == "Red" else "Red"
-        self.attack_sign = 1 if team == "Red" else -1
+        self.attack_sign = cfg.attack_sign[team]
 
         # --- BDI ---------------------------------------------------------
         self.beliefs = BeliefBase()

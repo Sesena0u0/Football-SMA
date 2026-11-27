@@ -209,12 +209,14 @@ class SpriteBank:
             self.sheets = self._load_sheets()
             self.ball_frames = self._load_ball()
             self.badge_blue = self._load_badge()
+            self.dugout_image = self._load_dugout()
             self.available = True
         except Exception as exc:  # pragma: no cover - dépend du système
             self.error = str(exc)
             self.sheets = {}
             self.ball_frames = []
             self.badge_blue = None
+            self.dugout_image = None
 
     # ----------------------------------------------------------- chargement
     def _load_sheets(self) -> dict[str, _Sheet]:
@@ -264,6 +266,25 @@ class SpriteBank:
             return None
         badge = pygame.image.load(str(path)).convert_alpha()
         return badge
+
+    def _load_dugout(self) -> pygame.Surface | None:
+        """Banc de touche pixel art (PNG transparent, 96 x 40)."""
+        path = self.asset_dir / "pitch" / "dugout.png"
+        if not path.exists():
+            return None
+        return pygame.image.load(str(path)).convert_alpha()
+
+    def dugout(self, width: int, height: int) -> pygame.Surface | None:
+        if self.dugout_image is None:
+            return None
+        width = max(1, int(width))
+        height = max(1, int(height))
+        key = ("dugout", width, height)
+        cached = self._cache.get(key)
+        if cached is None:
+            cached = pygame.transform.scale(self.dugout_image, (width, height))
+            self._cache[key] = cached
+        return cached
 
     # --------------------------------------------------------------- frames
     def player_frame(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import random
@@ -12,7 +13,6 @@ import pygame
 
 from . import theme
 from .session import (
-    DIFFICULTIES,
     STATE_CELEBRATION,
     STATE_FULLTIME,
     STATE_HALFTIME,
@@ -314,6 +314,15 @@ class MainMenuScreen(Screen):
             11,
             theme.TEXT_MUTED,
         )
+        theme.text(
+            surface,
+            "CREATED BY SESENA  •  github.com/sesena0u0",
+            (surface.get_width() - 44, 650),
+            12,
+            theme.TEXT_DIM,
+            True,
+            "topright",
+        )
         for button in self.buttons:
             button.draw(surface, self.app.mouse)
 
@@ -411,7 +420,6 @@ class MatchSetupScreen(Screen):
         self.rows = [
             ("PLAYERS PER TEAM", self.SIZES, lambda: self.state.players_per_team, self.set_size, lambda v: f"{v} v {v}"),
             ("HALF LENGTH", self.HALVES, lambda: self.state.half_minutes, self.set_half, lambda v: f"{v} MIN"),
-            ("DIFFICULTY", DIFFICULTIES, lambda: self.state.difficulty, self.set_difficulty, lambda v: str(v).upper()),
             ("SIM SPEED", self.SPEEDS, lambda: self.state.sim_speed, self.set_speed, lambda v: f"{v:g}x"),
             ("DEFAULT CAMERA", self.CAMERAS, lambda: self.state.camera, self.set_camera, lambda v: str(v).upper()),
         ]
@@ -506,24 +514,54 @@ class MatchSetupScreen(Screen):
 
 # ---------------------------------------------------------------- squad
 class SquadScreen(Screen):
-    def __init__(self, app: GameApp) -> None:
+    def __init__(
+        self,
+        app: GameApp,
+        lineup: Lineup | None = None,
+        *,
+        allow_tabs: bool = True,
+        team_key: str = "Red",
+        title: str = "LINEUP",
+        on_continue=None,
+        unavailable: set[str] | None = None,
+    ) -> None:
         super().__init__(app)
         self.state.ensure_lineups()
-        self.team_key = "Red"
+        self.override = lineup
+        self.allow_tabs = allow_tabs
+        self.team_key = team_key
+        self.title_text = title
+        self.on_continue_cb = on_continue
+        self.unavailable = set(unavailable or ())
         self.selected: str | None = None
+        self.second: str | None = None
         self.error = ""
+        self.drag_player: str | None = None
+        self.drag_slot: int | None = None
+        self.drag_start: tuple[int, int] | None = None
+        self.drag_moved = False
+        self.drag_preview: tuple[float, float] | None = None
+        self.pitch_rect = pygame.Rect(40, 150, 620, 470)
         self.tab_home = Button(pygame.Rect(44, 96, 150, 38), "HOME", lambda: self.switch_team("Red"), selected=True)
         self.tab_away = Button(pygame.Rect(202, 96, 150, 38), "AWAY", lambda: self.switch_team("Blue"))
         self.prev_formation = Button(pygame.Rect(500, 96, 38, 38), "<", lambda: self.cycle_formation(-1))
         self.next_formation = Button(pygame.Rect(742, 96, 38, 38), ">", lambda: self.cycle_formation(1))
-        self.auto_btn = Button(pygame.Rect(800, 96, 120, 38), "AUTO", self.auto_lineup)
+        self.auto_btn = Button(pygame.Rect(800, 96, 110, 38), "AUTO", self.auto_lineup)
+        self.switch_btn = Button(pygame.Rect(920, 96, 120, 38), "SWITCH", self.do_switch, primary=True, enabled=False)
         self.back = Button(pygame.Rect(40, 646, 150, 44), "BACK", self.app.pop)
-        self.continue_btn = Button(pygame.Rect(1090, 646, 150, 44), "CONTINUE", self.continue_to_pre, primary=True)
+        self.continue_btn = Button(
+            pygame.Rect(1050, 646, 190, 44),
+            "APPLY CHANGES" if on_continue is not None else "CONTINUE",
+            self.continue_to_next,
+            primary=True,
+        )
         self.slot_rects: dict[int, pygame.Rect] = {}
         self.player_rects: dict[str, pygame.Rect] = {}
 
     @property
     def lineup(self) -> Lineup:
+        if self.override is not None:
+            return self.override
         if self.team_key == "Red" and self.state.home_lineup is not None:
             return self.state.home_lineup
         if self.team_key == "Blue" and self.state.away_lineup is not None:
@@ -531,8 +569,11 @@ class SquadScreen(Screen):
         raise RuntimeError("lineup missing")
 
     def switch_team(self, team_key: str) -> None:
+        if not self.allow_tabs:
+            return
         self.team_key = team_key
         self.selected = None
+        self.second = None
         self.error = ""
         self.tab_home.selected = team_key == "Red"
         self.tab_away.selected = team_key == "Blue"
@@ -544,60 +585,173 @@ class SquadScreen(Screen):
         self.lineup.set_formation(options[index])
         self.lineup.auto()
         self.selected = None
+        self.second = None
 
     def auto_lineup(self) -> None:
         self.lineup.auto()
+        self.lineup.positions.clear()
         self.selected = None
+        self.second = None
         self.error = ""
 
-    def continue_to_pre(self) -> None:
-        self.state.camera = self.state.camera
+    def do_switch(self) -> None:
+        if self.selected is None or self.second is None:
+            self.error = "Select a first player and a second player."
+            return
+        if (
+            self.selected not in self.lineup.starter_ids
+            and self.second not in self.lineup.starter_ids
+        ):
+            self.error = "At least one of the two players must be a starter."
+            return
+        self.lineup.swap_players(self.selected, self.second)
+        self.selected = None
+        self.second = None
+        self.error = ""
+
+    def continue_to_next(self) -> None:
+        if self.on_continue_cb is not None:
+            error = self.on_continue_cb(self.lineup)
+            if error:
+                self.error = error
+                return
+            self.app.pop()
+            return
         self.app.push(PreMatchScreen(self.app))
 
+    def _norm(self, pos: tuple[int, int]) -> tuple[float, float]:
+        x = (pos[0] - self.pitch_rect.x - 26) / max(1, self.pitch_rect.width - 52)
+        y = (pos[1] - self.pitch_rect.y - 22) / max(1, self.pitch_rect.height - 44)
+        return (max(0.02, min(0.98, x)), max(0.05, min(0.95, y)))
+
+    def _player_at(self, pos: tuple[int, int]) -> str | None:
+        for player_id, rect in self.player_rects.items():
+            if rect.collidepoint(pos):
+                return player_id
+        return None
+
+    def _slot_at(self, pos: tuple[int, int]) -> int | None:
+        for index, rect in self.slot_rects.items():
+            if rect.collidepoint(pos):
+                return index
+        return None
+
+    def _select(self, player_id: str) -> None:
+        if self.selected == player_id:
+            self.selected = None
+            self.second = None
+        elif self.selected is None:
+            self.selected = player_id
+        elif self.second is None:
+            self.second = player_id
+        else:
+            self.selected = player_id
+            self.second = None
+        self.error = ""
+
+    def _click_slot(self, index: int) -> None:
+        player = self.lineup.slot_player(index)
+        if player is None:
+            if self.selected is not None:
+                self.lineup.assign(index, self.selected)
+                self.selected = None
+                self.second = None
+                self.error = ""
+            return
+        self._select(player.player_id)
+
     def handle_event(self, event: pygame.event.Event) -> None:
-        for button in (self.tab_home, self.tab_away, self.prev_formation, self.next_formation, self.auto_btn, self.back, self.continue_btn):
+        buttons = [self.prev_formation, self.next_formation, self.auto_btn, self.back, self.continue_btn]
+        if self.allow_tabs:
+            buttons += [self.tab_home, self.tab_away]
+        if self.selected is not None and self.second is not None:
+            buttons.append(self.switch_btn)
+        for button in buttons:
             button.handle_event(event)
         if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
             self.app.pop()
-        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            for player_id, rect in self.player_rects.items():
-                if rect.collidepoint(event.pos):
-                    self.selected = player_id if self.selected != player_id else None
-                    return
-            for index, rect in self.slot_rects.items():
-                if rect.collidepoint(event.pos):
-                    if self.selected is not None:
-                        self.lineup.assign(index, self.selected)
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            player_id = self._player_at(event.pos)
+            if player_id is not None:
+                self.drag_player = player_id
+                self.drag_start = event.pos
+                self.drag_moved = False
+                return
+            slot_index = self._slot_at(event.pos)
+            if slot_index is not None:
+                self.drag_slot = slot_index
+                self.drag_start = event.pos
+                self.drag_moved = False
+                self.drag_preview = self.lineup.slot_position(slot_index)
+                return
+        elif event.type == pygame.MOUSEMOTION:
+            if self.drag_start is not None:
+                dx = event.pos[0] - self.drag_start[0]
+                dy = event.pos[1] - self.drag_start[1]
+                if abs(dx) + abs(dy) > 6:
+                    self.drag_moved = True
+                if self.drag_slot is not None:
+                    self.drag_preview = self._norm(event.pos)
+        elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            if self.drag_player is not None:
+                if self.drag_moved:
+                    slot_index = self._slot_at(event.pos)
+                    if slot_index is not None:
+                        self.lineup.assign(slot_index, self.drag_player)
                         self.selected = None
+                        self.second = None
                         self.error = ""
-                    else:
-                        player = self.lineup.slot_player(index)
-                        self.selected = player.player_id if player else None
-                    return
+                else:
+                    self._select(self.drag_player)
+            elif self.drag_slot is not None:
+                if self.drag_moved:
+                    x, y = self._norm(event.pos)
+                    self.lineup.set_slot_position(self.drag_slot, x, y)
+                    self.error = ""
+                else:
+                    self._click_slot(self.drag_slot)
+            self.drag_player = None
+            self.drag_slot = None
+            self.drag_start = None
+            self.drag_moved = False
+            self.drag_preview = None
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
-        team = self.state.home if self.team_key == "Red" else self.state.away
-        if team is None:
-            return
-        draw_section_title(surface, f"LINEUP  •  {team.name}", "Click a player, then click a pitch slot. Click another slot to swap.")
+        team = self.lineup.team
+        draw_section_title(
+            surface,
+            f"{self.title_text}  •  {team.name}",
+            "Drag a player to a slot. Drag a slot to move it. Select two players, then SWITCH."
+            if self.on_continue_cb is None
+            else "Prepare changes now; they apply at the next goal or half time.",
+        )
         theme.shield(surface, team, (1170, 56), 46)
-        self.tab_home.draw(surface, self.app.mouse)
-        self.tab_away.draw(surface, self.app.mouse)
+        if self.allow_tabs:
+            self.tab_home.draw(surface, self.app.mouse)
+            self.tab_away.draw(surface, self.app.mouse)
         theme.text(surface, self.lineup.formation_name, (640, 104), 24, theme.ORANGE, True, "center")
         theme.text(surface, f"OVR {self.lineup.overall}", (640, 132), 12, theme.TEXT_DIM, False, "center")
         self.prev_formation.draw(surface, self.app.mouse)
         self.next_formation.draw(surface, self.app.mouse)
         self.auto_btn.draw(surface, self.app.mouse)
+        self.switch_btn.enabled = self.selected is not None and self.second is not None
+        if self.switch_btn.enabled:
+            self.switch_btn.draw(surface, self.app.mouse)
 
-        pitch = pygame.Rect(40, 150, 620, 470)
+        pitch = self.pitch_rect
         theme.panel(surface, pitch, fill=(20, 74, 40), border=theme.BORDER, radius=10)
         theme.draw_pitch_lines(surface, pitch.inflate(-16, -16), alpha=80)
         self.slot_rects = {}
-        slots = self.lineup.slots
-        for index, slot in enumerate(slots):
-            cx = pitch.x + 26 + int(slot.x * (pitch.width - 52))
-            cy = pitch.y + 22 + int(slot.y * (pitch.height - 44))
+        for index, slot in enumerate(self.lineup.slots):
+            norm = (
+                self.drag_preview
+                if self.drag_slot == index and self.drag_preview is not None
+                else self.lineup.slot_position(index)
+            )
+            cx = pitch.x + 26 + int(norm[0] * (pitch.width - 52))
+            cy = pitch.y + 22 + int(norm[1] * (pitch.height - 44))
             rect = pygame.Rect(cx - 27, cy - 27, 54, 54)
             self.slot_rects[index] = rect
             player = self.lineup.slot_player(index)
@@ -608,14 +762,15 @@ class SquadScreen(Screen):
                 level = compatibility(player, slot.role)
                 color = theme.LIME if level == "natural" else theme.YELLOW if level == "ok" else theme.RED
                 label = f"{player.number}"
-            selected = player is not None and self.selected == player.player_id
+            first = player is not None and self.selected == player.player_id
+            second = player is not None and self.second == player.player_id
+            outline = theme.ORANGE if first else theme.LIME if second else color
             pygame.draw.circle(surface, (12, 30, 22), rect.center, 25)
-            pygame.draw.circle(surface, theme.ORANGE if selected else color, rect.center, 25, 3 if selected else 2)
+            pygame.draw.circle(surface, outline, rect.center, 25, 3 if (first or second) else 2)
             theme.text(surface, label, (rect.centerx, rect.centery - 6), 15, theme.TEXT, True, "center")
             theme.text(surface, slot.role, (rect.centerx, rect.centery + 12), 9, color, True, "center")
             if player is not None:
-                name = player.name.split()[-1]
-                theme.text(surface, name, (rect.centerx, rect.bottom + 2), 9, theme.TEXT_DIM, False, "midtop")
+                theme.text(surface, player.name.split()[-1], (rect.centerx, rect.bottom + 2), 9, theme.TEXT_DIM, False, "midtop")
 
         panel = pygame.Rect(686, 150, 554, 470)
         theme.panel(surface, panel, fill=theme.PANEL, border=theme.BORDER, radius=10)
@@ -625,16 +780,18 @@ class SquadScreen(Screen):
         self.player_rects = {}
         y = panel.y + 52
         for player in self.lineup.team.players:
+            if player.player_id in self.unavailable:
+                continue
             row = pygame.Rect(panel.x + 10, y, panel.width - 20, 26)
             self.player_rects[player.player_id] = row
-            selected = player.player_id == self.selected
-            if selected:
-                pygame.draw.rect(surface, (46, 82, 84), row, border_radius=5)
+            first = player.player_id == self.selected
+            second = player.player_id == self.second
+            if first or second:
+                pygame.draw.rect(surface, (46, 82, 84) if first else (64, 78, 44), row, border_radius=5)
             starter = player.player_id in self.lineup.starter_ids
             theme.text(surface, f"{player.number:>2}", (row.x + 4, row.y + 4), 13, theme.TEXT_MUTED, True)
             theme.text(surface, player.name, (row.x + 34, row.y + 3), 14, theme.TEXT)
-            positions = "/".join(player.positions)
-            theme.text(surface, positions, (row.x + 270, row.y + 4), 11, theme.TEXT_DIM)
+            theme.text(surface, "/".join(player.positions), (row.x + 270, row.y + 4), 11, theme.TEXT_DIM)
             theme.text(surface, str(player.overall), (row.right - 76, row.y + 3), 14, theme.ORANGE, True, "topright")
             theme.text(surface, "XI" if starter else "SUB", (row.right - 8, row.y + 4), 10, theme.LIME if starter else theme.TEXT_MUTED, True, "topright")
             y += 27
@@ -643,8 +800,10 @@ class SquadScreen(Screen):
             theme.text(surface, self.error, (44, 630), 13, theme.RED, True)
         elif warnings:
             theme.text(surface, warnings[0], (44, 630), 12, theme.YELLOW, True)
+        elif self.on_continue_cb is not None:
+            theme.text(surface, "Pending changes: applied at the next goal or half time.", (44, 630), 12, theme.TEXT_DIM)
         else:
-            theme.text(surface, "Lineup valid. Pick a player and a slot to move them.", (44, 630), 12, theme.TEXT_DIM)
+            theme.text(surface, "Drag players or slots, or select two players and press SWITCH.", (44, 630), 12, theme.TEXT_DIM)
         self.back.draw(surface, self.app.mouse)
         self.continue_btn.draw(surface, self.app.mouse)
 
@@ -768,11 +927,23 @@ class MatchScreen(Screen):
     def open_subs(self) -> None:
         if self.session.state not in (STATE_PAUSED, STATE_HALFTIME):
             return
-        self.subs_overlay = True
+        self.subs_overlay = False
         self.stats_overlay = False
-        self.sub_out = None
-        self.sub_in = None
-        self.message = ""
+        draft = copy.deepcopy(self.session.settings.home_lineup)
+        self.app.push(
+            SquadScreen(
+                self.app,
+                lineup=draft,
+                allow_tabs=False,
+                team_key="Red",
+                title="SUBSTITUTIONS",
+                on_continue=self._queue_lineup,
+                unavailable=set(self.session.subbed_out["Red"]),
+            )
+        )
+
+    def _queue_lineup(self, draft: Lineup) -> str | None:
+        return self.session.queue_lineup(draft)
 
     def close_subs(self) -> None:
         self.subs_overlay = False
@@ -924,6 +1095,16 @@ class MatchScreen(Screen):
         theme.panel(surface, rect, fill=(16, 30, 38), border=theme.ORANGE, radius=14)
         theme.text(surface, "PAUSED", (rect.centerx, rect.y + 34), 32, theme.TEXT, True, "center")
         theme.text(surface, "The clock is stopped.", (rect.centerx, rect.y + 68), 13, theme.TEXT_DIM, False, "center")
+        if self.session.has_pending_lineup():
+            theme.text(
+                surface,
+                "Pending lineup changes apply at the next goal or half time.",
+                (rect.centerx, rect.y + 90),
+                11,
+                theme.YELLOW,
+                True,
+                "center",
+            )
         for button in (self.resume_btn, self.pause_subs_btn, self.pause_stats_btn, self.pause_cam_btn, self.pause_quit_btn):
             button.draw(surface, self.app.mouse)
 

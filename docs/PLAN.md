@@ -138,7 +138,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] duels/tacles : un adversaire proche peut récupérer le ballon
 - [x] état Q enrichi (ligne ouverte, qualité de tir, défenseurs proches)
 - [x] métriques xG, passes clés, tirs ratés, tackles
-- [x] tests tactiques (`tests/test_tactics.py`) : 122 tests verts
+- [x] tests tactiques (`tests/test_tactics.py`) : 133 tests verts
 
 ### J10 — Discipline de poste
 - [x] `tactics.role_position` : zone par rôle (GK/DEF/MID/FWD) et par phase
@@ -146,7 +146,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] un seul chasseur (deux dans le tiers défensif) via `chaser_ids`
 - [x] les non-chasseurs utilisent `MAINTAIN_SHAPE` / `HOLD_SHAPE`
 - [x] pressing réservé au joueur le plus proche, les autres marquent/tiennent
-- [x] tests `tests/test_roles.py` : 122 tests verts
+- [x] tests `tests/test_roles.py` : 133 tests verts
 
 ### J11 — Configuration JSON
 - [x] `SimConfig.from_json` / `from_dict` : terrain, ballon, duels, tactique, simulation
@@ -155,7 +155,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] vitesses de passe/tir, friction, multiplicateurs globaux
 - [x] `python main.py --config ...` et `--config` pour les expériences
 - [x] exemples `config/default_5v5.json`, `rapide_5v5.json`, `lent_5v5.json`, `3v3.json`
-- [x] tests `tests/test_config_json.py` (122 tests verts)
+- [x] tests `tests/test_config_json.py` (133 tests verts)
 
 ### J12 — Attributs, gardien et variété
 - [x] `attributes.py` : physique, technique, mental, défense, gardien (0–100)
@@ -180,7 +180,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] passes à ligne coupée rejetées ; passes en retrait/latérales
 - [x] dribbles dans 8 directions et feintes (`CUT_LEFT`, `CUT_RIGHT`, `LEFT`, `RIGHT`)
 - [x] duels avec inertie et ballon libre
-- [x] tests `test_movement.py`, `test_free_ball.py`, `test_decisions.py` (122 tests verts)
+- [x] tests `test_movement.py`, `test_free_ball.py`, `test_decisions.py` (133 tests verts)
 
 ### J14 — Terrain 11v11 et caméras
 - [x] `config/11v11_grand.json` : 1600 × 900, 11 joueurs par équipe, 4-4-2
@@ -189,7 +189,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] caméra `full` pour voir tout le terrain
 - [x] touche `C` pour basculer, `+`/`-` pour le zoom
 - [x] buts visibles même en vue complète (marge autour du terrain)
-- [x] tests de chargement 11v11 (122 tests verts)
+- [x] tests de chargement 11v11 (133 tests verts)
 
 ### J14 bis — Performance 11v11
 - [x] cache tactique par joueur et par tick (`shot`, `pass`, `dribble`)
@@ -206,7 +206,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] gardien jaune / bleu, plongeon, arrêt et célébration
 - [x] ballon animé selon la distance parcourue
 - [x] terrain dessiné inchangé, repli vectoriel si les assets manquent
-- [x] tests `tests/test_sprites.py` (122 tests verts)
+- [x] tests `tests/test_sprites.py` (133 tests verts)
 
 ### J16 — Filet dynamique
 - [x] le ballon franchit la ligne, garde sa vitesse et entre dans le filet
@@ -217,10 +217,55 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] la ligne de but hors du cadre reste une collision (le ballon rebondit)
 - [x] tests `test_model.py` (filet, remise en jeu) et `test_sprites.py` (rendu)
 
+### J17 — Bancs de touche et entraîneurs (mode jeu)
+- [x] asset pixel art `assets/apixelkit/pitch/dugout.png` (96 × 40, fond transparent)
+- [x] banc vu du dessus : on ne voit que le toit, pas les sièges ; l'ouverture est tournée vers le terrain
+- [x] un banc par équipe sous la ligne de touche, avec fasce aux couleurs du club et nom abrégé
+- [x] un entraîneur pixel art par équipe, debout dans la zone technique devant son banc
+- [x] bande technique et ombres sous les bancs
+- [x] animation d'attente et bras levés pendant la célébration
+- [x] tests `tests/test_game_render.py`
+
+### J18 — Stade : piste ovale et panneaux LED
+- [x] pelouse périphérique (zone technique) entre le terrain et la piste
+- [x] piste d'athlétisme beige en forme d'ovale (extrémités arrondies), pas un rectangle
+- [x] lignes droites prolongées au-delà des coins : les virages ne touchent ni le terrain ni les pubs
+- [x] marges caméra séparées en largeur et en hauteur pour garder le terrain lisible
+- [x] caméra fixe : cadre le terrain et la zone technique, sans tout le stade
+- [x] caméra de suivi : zoom restauré (1,55×) et piste visible seulement sur les bords
+- [x] couloirs concentriques fins et peu contrastés
+- [x] bancs et entraîneurs posés sur la pelouse, plus sur la piste
+- [x] panneaux LED animés sur les quatre bords (SESENA, FOOTY SMA, MESA CUP…)
+- [x] pub SESENA avec balayage lumineux animé
+- [x] caméra qui coupe vers le banc de l'équipe qui marque
+- [x] captures de vérification : vue complète, vue touche basse, célébration
+
+### J19 — Jeu complet : menus, lineups, chrono et côtés
+- [x] `python main.py` : accueil, équipes, setup, composition, pré-match, match
+- [x] `python main.py --test` : ancien viewer + démarrage immédiat
+- [x] `teams/` : 10 clubs fictifs, 15 joueurs chacun, force/vitesse/attributs
+- [x] formats 5v5 à 11v11 et formations correspondantes
+- [x] composition avec drag & drop des joueurs et des positions x/y
+- [x] bouton **SWITCH** après sélection de deux joueurs
+- [x] chrono de match `00:00 → 45:00 → 90:00`, temps additionnel
+- [x] coup d'envoi manuel (`ESPACE`/clic) et relance après chaque but
+- [x] changement de côté à la mi-temps
+- [x] changements préparés en match, appliqués au prochain but/mi-temps
+- [x] HUD TV avec score, timer centré, stats, radar, panneaux LED
+- [x] filet déformable et célébration du buteur vers le coin
+- [x] tests `test_game_core.py`, `test_game_render.py`, `test_sprites.py` (133 tests verts)
+
 ## 4. Commandes prévues
 
 ```bash
-# démo live (4 modes)
+# nouveau jeu complet
+python main.py
+
+# ancien viewer + match immédiat
+python main.py --test
+python main.py --test --config config/11v11_grand.json
+
+# démo live (4 modes, ancien viewer)
 python main.py --mode hybrid
 python main.py --mode bdi_plan --seed 7
 
@@ -275,4 +320,4 @@ d'exemple). Le rapport (`docs/RAPPORT.md`) reprend ces chiffres.
 | Communication / coordination (2) | `messages.py`, protocole REQUEST/CONFIRM, `tests/test_messages.py` |
 | Apprentissage (3) | `learning.py`, récompenses dans `model.py`, `tests/test_learning.py`, scénario D |
 | Expérimentation (2) | `experiments.py`, `results/aggregate.csv`, `results/RESULTATS.md` |
-| Qualité code / rapport (1) | `README.md`, `docs/RAPPORT.md`, 122 tests verts, trace d'explicabilité |
+| Qualité code / rapport (1) | `README.md`, `docs/RAPPORT.md`, 133 tests verts, trace d'explicabilité |

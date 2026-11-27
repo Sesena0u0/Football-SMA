@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import math
 import random
 from dataclasses import dataclass, fields, replace
@@ -240,6 +241,7 @@ class MatchSession:
         self.accumulator = 0.0
         self.subs_used = {"Red": 0, "Blue": 0}
         self.subbed_out: dict[str, set[str]] = {"Red": set(), "Blue": set()}
+        self.pending_lineup: Lineup | None = None
         self.goals_seen = 0
         self.model = self._build_model()
         self.goals_seen = len(self.model.goal_events)
@@ -313,6 +315,7 @@ class MatchSession:
         if self.state != STATE_HALFTIME:
             return
         self.clock.start_second_half()
+        self.apply_pending_lineup()
         self.model.switch_sides()
         second_team = "Blue" if self.initial_kickoff == "Red" else "Red"
         self.model.kickoff(second_team)
@@ -333,6 +336,7 @@ class MatchSession:
         self.model.goal_side = None
         self.model.goal_pause_team = None
         self.model.net_impulse = 0.0
+        self.apply_pending_lineup()
         self.model.kickoff(conceding)
         self.celebration = None
         self.state = STATE_PRE_KICKOFF
@@ -476,6 +480,84 @@ class MatchSession:
         return stats
 
     # ------------------------------------------------------- substitutions
+    def has_pending_lineup(self) -> bool:
+        return self.pending_lineup is not None
+
+    def queue_lineup(self, lineup: Lineup) -> str | None:
+        """Store a draft lineup and apply it at the next goal/half time."""
+        if self.state not in (STATE_PAUSED, STATE_HALFTIME):
+            return "Lineup changes can only be prepared when the match is paused."
+        current = self.settings.home_lineup
+        incoming = set(lineup.starter_ids) - set(current.starter_ids)
+        remaining = 5 - self.subs_used["Red"]
+        if incoming & self.subbed_out["Red"]:
+            return "A substituted player cannot return."
+        if len(incoming) > remaining:
+            return f"Only {remaining} substitution(s) remaining."
+        if len(lineup.starter_ids) != self.settings.players_per_team:
+            return "The lineup is incomplete."
+        if len(set(lineup.starter_ids)) != len(lineup.starter_ids):
+            return "A player is selected twice."
+        if not any(
+            "GK" in lineup.team.player(player_id).positions
+            for player_id in lineup.starter_ids
+        ):
+            return "A goalkeeper is required."
+        self.pending_lineup = copy.deepcopy(lineup)
+        return None
+
+    def apply_pending_lineup(self) -> None:
+        if self.pending_lineup is None:
+            return
+        draft = self.pending_lineup
+        current = self.settings.home_lineup
+        incoming = set(draft.starter_ids) - set(current.starter_ids)
+        outgoing = set(current.starter_ids) - set(draft.starter_ids)
+        model = self.model
+        cfg = model.cfg
+        # Rebuild the home XI: this applies role, custom x/y and substitutions
+        # in one atomic operation at a stoppage.
+        for player in list(model.team_players["Red"]):
+            if player in model.players:
+                model.players.remove(player)
+            model.team_players["Red"].remove(player)
+            try:
+                model.space.remove_agent(player)
+            except Exception:
+                pass
+            if model.ball.owner is player:
+                model.ball.owner = None
+                model.ball.velocity = [0.0, 0.0]
+                model.last_owner = None
+        for index, spec in enumerate(draft.to_specs()):
+            home = cfg.resolve_position("Red", spec.position)
+            speed = spec.speed if spec.speed is not None else 2.0
+            player = PlayerAgent(
+                model,
+                team="Red",
+                role=spec.role,
+                slot=index,
+                home_pos=home,
+                speed=speed,
+                attributes=spec.attributes,
+                name=spec.name,
+                number=spec.number,
+                player_id=spec.player_id,
+                positions=spec.positions,
+            )
+            player.on_reset()
+            model.space.place_agent(player, home)
+            model.players.append(player)
+            model.team_players["Red"].append(player)
+        self.settings.home_lineup = draft
+        self.subs_used["Red"] += len(incoming)
+        self.subbed_out["Red"].update(outgoing)
+        self.pending_lineup = None
+        model.team_plans = []
+        model._team_cache_tick = -1
+        model._pressing_cache = {}
+        model._role_pos_cache = None
+
     def current_agent(self, team_key: str, player_id: str) -> PlayerAgent | None:
         for player in self.model.team_players.get(team_key, []):
             if getattr(player, "player_id", "") == player_id:
@@ -505,7 +587,7 @@ class MatchSession:
         outgoing = self.current_agent(team_key, out_id)
         if outgoing is None:
             return "The outgoing player could not be found."
-        home = self.model.cfg.resolve_position(team_key, (slot.x, slot.y))
+        home = self.model.cfg.resolve_position(team_key, lineup.slot_position(slot_index))
         attributes = incoming.attributes
         if team_key == "Blue":
             attributes = _scaled_attributes(

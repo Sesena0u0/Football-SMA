@@ -4,7 +4,7 @@
 > Les résultats chiffrés se trouvent dans `results/RESULTATS.md`, `results/aggregate.csv`
 > et `results/SCENARIOS.md` après exécution des commandes indiquées en annexe.
 
-**Auteur :** … · **Master 2 Informatique — Systèmes Multi-Agents** · **2025–2026**
+**Auteur :** Sesena — [github.com/sesena0u0](https://github.com/sesena0u0) · **Master 2 Informatique — Systèmes Multi-Agents** · **2025–2026**
 
 ---
 
