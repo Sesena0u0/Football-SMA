@@ -39,7 +39,8 @@ Testé avec Python 3.11, Mesa 3.3.1, pygame 2.6.1, numpy, matplotlib.
 python main.py --mode hybrid
 ```
 
-Contrôles : `ESPACE` pause, `N` pas à pas, `R` reset, `I` infos, `ÉCHAP` quitter.
+Contrôles : `ESPACE` pause, `N` pas à pas, `R` reset, `I` infos, `C` caméra
+(terrain complet / suivi du ballon), `+`/`-` zoom, `ÉCHAP` quitter.
 
 Autres configurations :
 
@@ -54,6 +55,7 @@ python main.py --mode hybrid --learn --epsilon 0.2
 python main.py --config config/default_5v5.json   # lent par défaut
 python main.py --config config/rapide_5v5.json
 python main.py --config config/3v3.json
+python main.py --config config/11v11_grand.json   # grand terrain 11v11
 ```
 
 La configuration JSON est décrite dans [`config/README.md`](config/README.md) :
@@ -76,7 +78,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-93 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+97 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien et un smoke test
 des expériences.

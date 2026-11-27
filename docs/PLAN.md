@@ -138,7 +138,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] duels/tacles : un adversaire proche peut récupérer le ballon
 - [x] état Q enrichi (ligne ouverte, qualité de tir, défenseurs proches)
 - [x] métriques xG, passes clés, tirs ratés, tackles
-- [x] tests tactiques (`tests/test_tactics.py`) : 93 tests verts
+- [x] tests tactiques (`tests/test_tactics.py`) : 97 tests verts
 
 ### J10 — Discipline de poste
 - [x] `tactics.role_position` : zone par rôle (GK/DEF/MID/FWD) et par phase
@@ -146,7 +146,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] un seul chasseur (deux dans le tiers défensif) via `chaser_ids`
 - [x] les non-chasseurs utilisent `MAINTAIN_SHAPE` / `HOLD_SHAPE`
 - [x] pressing réservé au joueur le plus proche, les autres marquent/tiennent
-- [x] tests `tests/test_roles.py` : 93 tests verts
+- [x] tests `tests/test_roles.py` : 97 tests verts
 
 ### J11 — Configuration JSON
 - [x] `SimConfig.from_json` / `from_dict` : terrain, ballon, duels, tactique, simulation
@@ -155,7 +155,7 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] vitesses de passe/tir, friction, multiplicateurs globaux
 - [x] `python main.py --config ...` et `--config` pour les expériences
 - [x] exemples `config/default_5v5.json`, `rapide_5v5.json`, `lent_5v5.json`, `3v3.json`
-- [x] tests `tests/test_config_json.py` (93 tests verts)
+- [x] tests `tests/test_config_json.py` (97 tests verts)
 
 ### J12 — Attributs, gardien et variété
 - [x] `attributes.py` : physique, technique, mental, défense, gardien (0–100)
@@ -180,7 +180,16 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] passes à ligne coupée rejetées ; passes en retrait/latérales
 - [x] dribbles dans 8 directions et feintes (`CUT_LEFT`, `CUT_RIGHT`, `LEFT`, `RIGHT`)
 - [x] duels avec inertie et ballon libre
-- [x] tests `test_movement.py`, `test_free_ball.py`, `test_decisions.py` (93 tests verts)
+- [x] tests `test_movement.py`, `test_free_ball.py`, `test_decisions.py` (97 tests verts)
+
+### J14 — Terrain 11v11 et caméras
+- [x] `config/11v11_grand.json` : 1600 × 900, 11 joueurs par équipe, 4-4-2
+- [x] fenêtre adaptée à l'écran (le terrain ne dépasse plus)
+- [x] caméra `follow` avec lerp sur le ballon
+- [x] caméra `full` pour voir tout le terrain
+- [x] touche `C` pour basculer, `+`/`-` pour le zoom
+- [x] buts visibles même en vue complète (marge autour du terrain)
+- [x] tests de chargement 11v11 (97 tests verts)
 
 ## 4. Commandes prévues
 
@@ -240,4 +249,4 @@ d'exemple). Le rapport (`docs/RAPPORT.md`) reprend ces chiffres.
 | Communication / coordination (2) | `messages.py`, protocole REQUEST/CONFIRM, `tests/test_messages.py` |
 | Apprentissage (3) | `learning.py`, récompenses dans `model.py`, `tests/test_learning.py`, scénario D |
 | Expérimentation (2) | `experiments.py`, `results/aggregate.csv`, `results/RESULTATS.md` |
-| Qualité code / rapport (1) | `README.md`, `docs/RAPPORT.md`, 93 tests verts, trace d'explicabilité |
+| Qualité code / rapport (1) | `README.md`, `docs/RAPPORT.md`, 97 tests verts, trace d'explicabilité |

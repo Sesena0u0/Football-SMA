@@ -155,5 +155,15 @@
         }
       }
     ]
+  },
+  "duels": {
+    "loose_speed_base": 2.4,
+    "loose_speed_edge_factor": 0.1,
+    "loose_speed_charge_factor": 0.18,
+    "loose_speed_momentum_factor": 0.35,
+    "loose_speed_strength_factor": 0.025,
+    "loose_speed_random": 0.35,
+    "loose_speed_min": 1.5,
+    "loose_speed_max": 9.0
   }
 }

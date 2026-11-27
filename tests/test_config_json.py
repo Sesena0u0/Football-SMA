@@ -27,6 +27,18 @@ def test_load_3v3_config():
     assert len(model.team_players["Blue"]) == 3
 
 
+def test_load_11v11_large_field():
+    cfg = SimConfig.from_json("config/11v11_grand.json")
+    model = SoccerModel(cfg)
+    assert cfg.width == 1600
+    assert cfg.height == 900
+    assert len(model.players) == 22
+    assert len(model.team_players["Red"]) == 11
+    assert len(model.team_players["Blue"]) == 11
+    assert sum(1 for p in model.team_players["Red"] if p.role == "GK") == 1
+    assert sum(1 for p in model.team_players["Red"] if p.role == "FWD") == 2
+
+
 def test_absolute_coordinates_and_positions(tmp_path: Path):
     data = {
         "field": {"width": 800, "height": 500},

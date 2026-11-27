@@ -1,0 +1,94 @@
+{
+  "field": {
+    "width": 1600,
+    "height": 900,
+    "goal_width": 200,
+    "player_radius": 10,
+    "control_radius": 17
+  },
+  "ball": {
+    "radius": 7,
+    "mass": 0.43,
+    "friction": 0.985,
+    "drag": 0.0015,
+    "restitution": 0.55,
+    "max_speed": 32,
+    "kick_cooldown": 3,
+    "dribble_reach": 27,
+    "dribble_offset": 13,
+    "control_loss_distance": 48,
+    "touch_cooldown": 3,
+    "dribble_speed_factor": 1.35,
+    "pass_speed_min": 8,
+    "pass_speed_max": 16,
+    "shot_speed": 18
+  },
+  "coordinates": "own_goal",
+  "player_speed_scale": 1.0,
+  "ball_speed_scale": 1.0,
+  "duels": {
+    "contact_margin": 6,
+    "cooldown": 12,
+    "loose_ball_lock": 4,
+    "stumble_ticks": 10,
+    "fall_ticks": 24,
+    "control_cooldown": 3,
+    "loose_speed_base": 2.4,
+    "loose_speed_edge_factor": 0.10,
+    "loose_speed_charge_factor": 0.18,
+    "loose_speed_momentum_factor": 0.35,
+    "loose_speed_strength_factor": 0.025,
+    "loose_speed_random": 0.35,
+    "loose_speed_min": 1.5,
+    "loose_speed_max": 9.0
+  },
+  "goalkeeper": {
+    "dive_speed_factor": 1.25
+  },
+  "tactics": {
+    "min_shot_xg": 0.12,
+    "min_pass_score": 0.52
+  },
+  "simulation": {
+    "mode": "hybrid",
+    "max_ticks": 4000,
+    "seed": null,
+    "collect_interval": 10,
+    "collect_data": true,
+    "record_trace": false,
+    "learn": false,
+    "epsilon": 0.2,
+    "epsilon_min": 0.05,
+    "epsilon_decay": 0.995,
+    "alpha": 0.2,
+    "gamma": 0.95
+  },
+  "teams": {
+    "Red": [
+      {"role": "GK",  "position": [0.045, 0.50], "speed": 1.9, "attributes": {"reflexes": 80, "handling": 78, "diving": 76, "gk_positioning": 82, "kicking": 70}},
+      {"role": "DEF", "position": [0.220, 0.16], "speed": 2.1, "attributes": {"pace": 58, "strength": 76, "balance": 74, "defensive_awareness": 82, "tackling": 80, "marking": 80}},
+      {"role": "DEF", "position": [0.220, 0.39], "speed": 2.1, "attributes": {"pace": 60, "strength": 76, "balance": 76, "defensive_awareness": 80, "tackling": 78, "marking": 78}},
+      {"role": "DEF", "position": [0.220, 0.61], "speed": 2.1, "attributes": {"pace": 60, "strength": 76, "balance": 76, "defensive_awareness": 80, "tackling": 78, "marking": 78}},
+      {"role": "DEF", "position": [0.220, 0.84], "speed": 2.1, "attributes": {"pace": 58, "strength": 76, "balance": 74, "defensive_awareness": 82, "tackling": 80, "marking": 80}},
+      {"role": "MID", "position": [0.440, 0.16], "speed": 2.3, "attributes": {"stamina": 82, "technique": 80, "short_passing": 84, "long_passing": 76, "vision": 80, "work_rate": 80}},
+      {"role": "MID", "position": [0.440, 0.39], "speed": 2.3, "attributes": {"stamina": 84, "technique": 82, "short_passing": 86, "long_passing": 78, "vision": 82, "work_rate": 82}},
+      {"role": "MID", "position": [0.440, 0.61], "speed": 2.3, "attributes": {"stamina": 84, "technique": 82, "short_passing": 86, "long_passing": 78, "vision": 82, "work_rate": 82}},
+      {"role": "MID", "position": [0.440, 0.84], "speed": 2.3, "attributes": {"stamina": 82, "technique": 80, "short_passing": 84, "long_passing": 76, "vision": 80, "work_rate": 80}},
+      {"role": "FWD", "position": [0.680, 0.36], "speed": 2.5, "attributes": {"pace": 74, "acceleration": 76, "finishing": 84, "shot_power": 80, "off_ball": 82, "dribbling": 80}},
+      {"role": "FWD", "position": [0.680, 0.64], "speed": 2.5, "attributes": {"pace": 74, "acceleration": 76, "finishing": 84, "shot_power": 80, "off_ball": 82, "dribbling": 80}}
+    ],
+    "Blue": [
+      {"role": "GK",  "position": [0.045, 0.50], "speed": 1.9, "attributes": {"reflexes": 80, "handling": 78, "diving": 76, "gk_positioning": 82, "kicking": 70}},
+      {"role": "DEF", "position": [0.220, 0.16], "speed": 2.1, "attributes": {"pace": 58, "strength": 76, "balance": 74, "defensive_awareness": 82, "tackling": 80, "marking": 80}},
+      {"role": "DEF", "position": [0.220, 0.39], "speed": 2.1, "attributes": {"pace": 60, "strength": 76, "balance": 76, "defensive_awareness": 80, "tackling": 78, "marking": 78}},
+      {"role": "DEF", "position": [0.220, 0.61], "speed": 2.1, "attributes": {"pace": 60, "strength": 76, "balance": 76, "defensive_awareness": 80, "tackling": 78, "marking": 78}},
+      {"role": "DEF", "position": [0.220, 0.84], "speed": 2.1, "attributes": {"pace": 58, "strength": 76, "balance": 74, "defensive_awareness": 82, "tackling": 80, "marking": 80}},
+      {"role": "MID", "position": [0.440, 0.16], "speed": 2.3, "attributes": {"stamina": 82, "technique": 80, "short_passing": 84, "long_passing": 76, "vision": 80, "work_rate": 80}},
+      {"role": "MID", "position": [0.440, 0.39], "speed": 2.3, "attributes": {"stamina": 84, "technique": 82, "short_passing": 86, "long_passing": 78, "vision": 82, "work_rate": 82}},
+      {"role": "MID", "position": [0.440, 0.61], "speed": 2.3, "attributes": {"stamina": 84, "technique": 82, "short_passing": 86, "long_passing": 78, "vision": 82, "work_rate": 82}},
+      {"role": "MID", "position": [0.440, 0.84], "speed": 2.3, "attributes": {"stamina": 82, "technique": 80, "short_passing": 84, "long_passing": 76, "vision": 80, "work_rate": 80}},
+      {"role": "FWD", "position": [0.680, 0.36], "speed": 2.5, "attributes": {"pace": 74, "acceleration": 76, "finishing": 84, "shot_power": 80, "off_ball": 82, "dribbling": 80}},
+      {"role": "FWD", "position": [0.680, 0.64], "speed": 2.5, "attributes": {"pace": 74, "acceleration": 76, "finishing": 84, "shot_power": 80, "off_ball": 82, "dribbling": 80}}
+    ]
+  }
+}

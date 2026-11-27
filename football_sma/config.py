@@ -88,6 +88,14 @@ class SimConfig:
     stumble_ticks: int = 10
     fall_ticks: int = 24
     control_cooldown: int = 3
+    loose_speed_base: float = 2.4
+    loose_speed_edge_factor: float = 0.10
+    loose_speed_charge_factor: float = 0.18
+    loose_speed_momentum_factor: float = 0.35
+    loose_speed_strength_factor: float = 0.025
+    loose_speed_random: float = 0.35
+    loose_speed_min: float = 1.5
+    loose_speed_max: float = 9.0
 
     # --- Seuils tactiques ----------------------------------------------------
     min_shot_xg: float = 0.12
@@ -330,6 +338,22 @@ class SimConfig:
             stumble_ticks=int(duel_data.get("stumble_ticks", 10)),
             fall_ticks=int(duel_data.get("fall_ticks", 24)),
             control_cooldown=int(duel_data.get("control_cooldown", 3)),
+            loose_speed_base=float(duel_data.get("loose_speed_base", 2.4)),
+            loose_speed_edge_factor=float(
+                duel_data.get("loose_speed_edge_factor", 0.10)
+            ),
+            loose_speed_charge_factor=float(
+                duel_data.get("loose_speed_charge_factor", 0.18)
+            ),
+            loose_speed_momentum_factor=float(
+                duel_data.get("loose_speed_momentum_factor", 0.35)
+            ),
+            loose_speed_strength_factor=float(
+                duel_data.get("loose_speed_strength_factor", 0.025)
+            ),
+            loose_speed_random=float(duel_data.get("loose_speed_random", 0.35)),
+            loose_speed_min=float(duel_data.get("loose_speed_min", 1.5)),
+            loose_speed_max=float(duel_data.get("loose_speed_max", 9.0)),
             min_shot_xg=float(tactical_data.get("min_shot_xg", 0.12)),
             min_pass_score=float(tactical_data.get("min_pass_score", 0.52)),
             max_ticks=int(sim_data.get("max_ticks", 2000)),

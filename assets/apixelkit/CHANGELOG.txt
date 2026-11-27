@@ -1,0 +1,4 @@
+Update - November 2026
+
+- README now links to the full pack (https://leckie1989.itch.io/kit-retro-football) and the download includes FULL-PACK-PREVIEW.png showing what the full pack contains.
+- New aseprite/ folder: 3 Aseprite source files for the animated sprites, with every animation as a named tag and frame timings set, plus separate Outline and Colour layers.

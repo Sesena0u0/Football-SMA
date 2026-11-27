@@ -27,7 +27,15 @@
     "tackle_radius": 30,
     "tackle_cooldown": 10,
     "tackle_chance": 0.3,
-    "tackle_def_bonus": 0.15
+    "tackle_def_bonus": 0.15,
+    "loose_speed_base": 2.4,
+    "loose_speed_edge_factor": 0.1,
+    "loose_speed_charge_factor": 0.18,
+    "loose_speed_momentum_factor": 0.35,
+    "loose_speed_strength_factor": 0.025,
+    "loose_speed_random": 0.35,
+    "loose_speed_min": 1.5,
+    "loose_speed_max": 9.0
   },
   "tactics": {
     "min_shot_xg": 0.12,

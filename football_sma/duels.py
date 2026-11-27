@@ -112,6 +112,35 @@ def _loose_ball(
     model.last_owner = None
 
 
+def _loose_speed(
+    model: "SoccerModel",
+    edge: float,
+    carrier: "PlayerAgent",
+    defender: "PlayerAgent",
+    closing: float,
+) -> float:
+    """Vitesse du ballon libéré, dépendante du contact et du momentum."""
+    cfg = model.cfg
+    charge = max(0.0, closing)
+    carrier_momentum = math.hypot(*carrier.velocity)
+    defender_momentum = math.hypot(*defender.velocity)
+    strength_gap = max(
+        0.0, defender.attributes.strength - carrier.attributes.strength
+    )
+    speed = (
+        cfg.loose_speed_base
+        + cfg.loose_speed_edge_factor * max(0.0, edge)
+        + cfg.loose_speed_charge_factor * charge
+        + cfg.loose_speed_momentum_factor
+        * (carrier_momentum + defender_momentum)
+        + cfg.loose_speed_strength_factor * strength_gap
+    )
+    speed *= 1.0 + model.prng.uniform(
+        -cfg.loose_speed_random, cfg.loose_speed_random
+    )
+    return _clamp(speed, cfg.loose_speed_min, cfg.loose_speed_max)
+
+
 def _set_stumble(agent: "PlayerAgent", model: "SoccerModel", force: float) -> None:
     if force > 24.0:
         agent.duel_state = "FALL"
@@ -180,7 +209,7 @@ def resolve_duels(model: "SoccerModel") -> None:
             defender.pos[0] - carrier.pos[0],
             defender.pos[1] - carrier.pos[1],
         )
-        speed = _clamp(4.0 + edge * 0.22, 4.0, 14.0)
+        speed = _loose_speed(model, edge, carrier, defender, closing)
         _loose_ball(model, carrier, defender, direction, speed)
         _set_stumble(carrier, model, edge)
         carrier.control_cooldown = model.cfg.control_cooldown
@@ -208,7 +237,13 @@ def resolve_duels(model: "SoccerModel") -> None:
             carrier.pos[0] - defender.pos[0],
             carrier.pos[1] - defender.pos[1],
         )
-        _loose_ball(model, carrier, defender, direction, 4.0 + abs(edge) * 0.10)
+        _loose_ball(
+            model,
+            carrier,
+            defender,
+            direction,
+            _loose_speed(model, abs(edge), carrier, defender, closing),
+        )
         _set_stumble(carrier, model, 12.0)
         _set_stumble(defender, model, 12.0)
         carrier.control_cooldown = model.cfg.control_cooldown

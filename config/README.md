@@ -22,15 +22,14 @@ vite et précisément.
 # Démo avec la configuration par défaut
 python main.py --config config/default_5v5.json
 
-# Version plus lente
+# Terrain complet / caméra qui suit le ballon (C dans la fenêtre)
+python main.py --config config/11v11_grand.json
 python main.py --config config/lent_5v5.json
-
-# Exemple 3 contre 3
 python main.py --config config/3v3.json
+```
 
 # Expériences avec une configuration personnalisée
 python -m football_sma.experiments --config config/lent_5v5.json --episodes 10
-```
 
 Les options de la ligne de commande (`--mode`, `--seed`, `--max-ticks`) écrasent
 celles du JSON si elles sont fournies.
@@ -64,10 +63,20 @@ celles du JSON si elles sont fournies.
   "player_speed_scale": 1.0,
   "ball_speed_scale": 1.0,
   "duels": {
-    "tackle_radius": 30,
-    "tackle_cooldown": 10,
-    "tackle_chance": 0.30,
-    "tackle_def_bonus": 0.15
+    "contact_margin": 6,
+    "cooldown": 12,
+    "loose_ball_lock": 4,
+    "stumble_ticks": 10,
+    "fall_ticks": 24,
+    "control_cooldown": 3,
+    "loose_speed_base": 2.4,
+    "loose_speed_edge_factor": 0.10,
+    "loose_speed_charge_factor": 0.18,
+    "loose_speed_momentum_factor": 0.35,
+    "loose_speed_strength_factor": 0.025,
+    "loose_speed_random": 0.35,
+    "loose_speed_min": 1.5,
+    "loose_speed_max": 9.0
   },
   "tactics": {
     "min_shot_xg": 0.12,
@@ -187,6 +196,22 @@ La vitesse de passe dépend du type de passe, de la distance, de `strength`,
 La vitesse de tir dépend de `shot_power`, `technique` et `composure`.
 La précision dépend de `technique`, `vision`, `finishing`, `composure` et de la
 pression adverse.
+
+## Récupération / duel
+
+La vitesse du ballon libéré après un tacle est maintenant réglable :
+
+- `loose_speed_base` : vitesse minimale de base ;
+- `loose_speed_edge_factor` : part liée à la domination du duel ;
+- `loose_speed_charge_factor` : part liée à la vitesse de charge ;
+- `loose_speed_momentum_factor` : part liée au momentum des deux joueurs ;
+- `loose_speed_strength_factor` : part liée à l'écart de force ;
+- `loose_speed_random` : variation aléatoire (±35 %) ;
+- `loose_speed_min` / `loose_speed_max` : bornes finales.
+
+Pour rendre les ballons plus faciles à récupérer, baisse `loose_speed_max` et/ou
+`loose_speed_charge_factor`. Pour des ballons qui fusent après un gros choc,
+augmente ces valeurs.
 
 ## Gardien
 

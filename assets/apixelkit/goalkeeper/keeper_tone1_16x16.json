@@ -1,0 +1,55 @@
+{
+ "image": "keeper_tone1_16x16.png",
+ "frame_w": 16,
+ "frame_h": 16,
+ "rows": {
+  "idle_down": {
+   "row": 0,
+   "frames": 2
+  },
+  "idle_up": {
+   "row": 1,
+   "frames": 2
+  },
+  "idle_left": {
+   "row": 2,
+   "frames": 2
+  },
+  "idle_right": {
+   "row": 3,
+   "frames": 2
+  },
+  "run_down": {
+   "row": 4,
+   "frames": 4
+  },
+  "run_up": {
+   "row": 5,
+   "frames": 4
+  },
+  "run_left": {
+   "row": 6,
+   "frames": 4
+  },
+  "run_right": {
+   "row": 7,
+   "frames": 4
+  },
+  "dive_left": {
+   "row": 8,
+   "frames": 3
+  },
+  "dive_right": {
+   "row": 9,
+   "frames": 3
+  },
+  "catch": {
+   "row": 10,
+   "frames": 2
+  },
+  "celebrate": {
+   "row": 11,
+   "frames": 4
+  }
+ }
+}
