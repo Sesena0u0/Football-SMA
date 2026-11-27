@@ -29,7 +29,7 @@ from .ball import Ball
 from .config import SimConfig
 from .messages import MessageBus
 from .planning import PlannedAction
-from . import kick, tactics
+from . import duels, kick, tactics
 
 
 class SoccerModel(mesa.Model):
@@ -247,7 +247,7 @@ class SoccerModel(mesa.Model):
             player.step()
 
         self._resolve_overlaps()
-        self._resolve_tackles()
+        duels.resolve_duels(self)
         self._step_ball()
 
         owner = self.ball.owner
@@ -304,54 +304,8 @@ class SoccerModel(mesa.Model):
         self.space.move_agent(self.ball, position)
 
     def _resolve_tackles(self) -> None:
-        """Duel réaliste : un adversaire proche peut prendre le ballon."""
-        ball = self.ball
-        owner = ball.owner
-        if owner is None:
-            return
-        cfg = self.cfg
-        candidates: list[tuple[float, PlayerAgent]] = []
-        for opponent in self.players:
-            if opponent.team == owner.team:
-                continue
-            if opponent.tackle_cooldown > 0:
-                continue
-            d = math.hypot(
-                opponent.pos[0] - owner.pos[0], opponent.pos[1] - owner.pos[1]
-            )
-            if d <= cfg.tackle_radius:
-                candidates.append((d, opponent))
-        if not candidates:
-            return
-        candidates.sort(key=lambda item: item[0])
-        _distance, tackler = candidates[0]
-
-        chance = cfg.tackle_chance
-        if tackler.role == "DEF":
-            chance += cfg.tackle_def_bonus
-        if owner.protect_ticks > 0:
-            chance *= 0.6
-        chance = min(0.9, chance)
-
-        if self.prng.random() < chance:
-            previous_owner = owner
-            ball.attach_to(tackler)
-            self.active_pass = None
-            self.last_owner = tackler
-            self.stats["tackles"] += 1
-            self.stats["ball_losses"] += 1
-            self.add_reward(
-                previous_owner,
-                cfg.rewards["ball_loss"],
-                state=previous_owner.last_rl_state,
-                action=previous_owner.last_action_name,
-            )
-            self.add_reward(tackler, cfg.rewards["tackle"], credit=False)
-            previous_owner.tackle_cooldown = cfg.tackle_cooldown
-            tackler.tackle_cooldown = cfg.tackle_cooldown
-            self._attach_ball_to_owner()
-        else:
-            tackler.tackle_cooldown = max(3, cfg.tackle_cooldown // 2)
+        """Ancien nom conservé : délègue au module de duels réalistes."""
+        duels.resolve_duels(self)
 
     def gk_claim(self, goalkeeper: PlayerAgent, is_save: bool = False) -> None:
         ball = self.ball
@@ -399,7 +353,7 @@ class SoccerModel(mesa.Model):
     def _goalkeeper_intervention(self, nx: float, ny: float) -> bool:
         """Un gardien peut capter ou parer un ballon proche de sa cage."""
         ball = self.ball
-        if ball.owner is not None:
+        if ball.owner is not None or ball.loose_lock > 0:
             return False
         if (
             ball.last_touch is not None
@@ -498,6 +452,8 @@ class SoccerModel(mesa.Model):
         ball = self.ball
         if ball.kick_cooldown > 0:
             ball.kick_cooldown -= 1
+        if ball.loose_lock > 0:
+            ball.loose_lock -= 1
 
         if ball.owner is not None:
             self._attach_ball_to_owner()
@@ -547,12 +503,16 @@ class SoccerModel(mesa.Model):
         self.space.move_agent(ball, (nx, ny))
 
         # Capture : le joueur le plus proche dans le rayon de contrôle.
-        if ball.kick_cooldown > 0:
+        if ball.kick_cooldown > 0 or ball.loose_lock > 0:
             return
         nearest = None
         best_distance = cfg.control_radius
         for player in self.players:
             if player is ball.last_touch and ball.kick_cooldown > 0:
+                continue
+            if player.control_cooldown > 0:
+                continue
+            if player.duel_state in ("STUMBLE", "FALL"):
                 continue
             distance = math.hypot(
                 player.pos[0] - ball.pos[0], player.pos[1] - ball.pos[1]
@@ -593,6 +553,7 @@ class SoccerModel(mesa.Model):
         ball.last_touch = kicker
         ball.last_kick_context = (kicker.last_rl_state, "PASS" if kind == "pass" else "SHOOT")
         ball.kick_cooldown = self.cfg.kick_cooldown
+        ball.loose_lock = 0
         ball.is_shot = False
         ball.shot_target = None
         ball.velocity = [dx / distance * speed, dy / distance * speed]
@@ -713,6 +674,10 @@ class SoccerModel(mesa.Model):
 
     def _capture(self, player: PlayerAgent) -> None:
         ball = self.ball
+        if ball.loose_lock > 0 or player.control_cooldown > 0:
+            return
+        if player.duel_state in ("STUMBLE", "FALL"):
+            return
         if player.role == "GK":
             if player.gk_distribute_cooldown > 0:
                 return
@@ -772,6 +737,7 @@ class SoccerModel(mesa.Model):
             )
 
         ball.attach_to(player)
+        player.control_cooldown = self.cfg.control_cooldown
         self.last_owner = player
         self.stats["captures"] += 1
         self._attach_ball_to_owner()
@@ -952,6 +918,11 @@ class SoccerModel(mesa.Model):
             "interceptions": self.stats["interceptions"],
             "ball_losses": self.stats["ball_losses"],
             "captures": self.stats["captures"],
+            "duels": self.stats["duels"],
+            "duels_won": self.stats["duels_won"],
+            "loose_balls": self.stats["loose_balls"],
+            "stumbles": self.stats["stumbles"],
+            "falls": self.stats["falls"],
             "replans": self.stats["replans"],
             "plans_created": self.stats["plans_created"],
             "plan_actions": self.stats["plan_actions"],

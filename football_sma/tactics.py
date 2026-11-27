@@ -140,6 +140,7 @@ class PassOption:
     pass_type: str
     target_point: tuple[float, float]
     expected_completion: float
+    blocked: bool = False
 
 
 def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption]:
@@ -214,6 +215,9 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
             - pressure_penalty
         )
         expected_completion = clamp(expected_completion, 0.05, 0.97)
+        blocked = lane_clearance < 18.0
+        if blocked:
+            expected_completion = min(expected_completion, 0.05)
 
         score = (
             0.28 * lane_score
@@ -225,10 +229,12 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
         )
         if mate.role == "GK":
             score -= 0.28
-        if lane_clearance < 13.0:
-            score -= 0.35
+        if blocked:
+            score -= 0.65
         if pass_distance < 25.0:
             score -= 0.15
+        if pass_type in ("back", "sideways") and passer.pressure == "HIGH":
+            score += 0.05
 
         # Anti-répétition : éviter de renvoyer systématiquement au même joueur.
         recent_targets = list(getattr(passer, "recent_pass_targets", []))[-4:]
@@ -261,6 +267,7 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
                 pass_type=pass_type,
                 target_point=lead,
                 expected_completion=expected_completion,
+                blocked=blocked,
             )
         )
 
@@ -269,7 +276,113 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
 
 
 def best_pass_option(model: "SoccerModel", passer: "PlayerAgent") -> PassOption | None:
-    options = pass_options(model, passer)
+    options = [
+        option for option in pass_options(model, passer) if not option.blocked
+    ]
+    return options[0] if options else None
+
+
+@dataclass(frozen=True)
+class DribbleOption:
+    name: str
+    target: tuple[float, float]
+    score: float
+    space: float
+    progress: float
+
+
+def _progress_of(model: "SoccerModel", team: str, x: float) -> float:
+    own = model.cfg.own_goal_x(team)
+    opp = model.cfg.opponent_goal_x(team)
+    return clamp((x - own) / (opp - own), 0.0, 1.0)
+
+
+def dribble_options(model: "SoccerModel", carrier: "PlayerAgent") -> list[DribbleOption]:
+    """Évalue plusieurs directions de dribble, pas seulement « vers le but »."""
+    cfg = model.cfg
+    goal = (cfg.opponent_goal_x(carrier.team), cfg.height / 2.0)
+    base_angle = math.atan2(goal[1] - carrier.pos[1], goal[0] - carrier.pos[0])
+    offsets = (
+        (0.0, "FORWARD"),
+        (-0.55, "CUT_LEFT"),
+        (0.55, "CUT_RIGHT"),
+        (-1.05, "LEFT"),
+        (1.05, "RIGHT"),
+        (-2.0, "BACK_LEFT"),
+        (2.0, "BACK_RIGHT"),
+        (math.pi, "BACK"),
+    )
+
+    # Pression frontale : un défenseur dans le cône devant le porteur.
+    front_pressure = 0.0
+    for opponent in model.players:
+        if opponent.team == carrier.team:
+            continue
+        lateral, t = point_segment_distance(
+            opponent.pos,
+            carrier.pos,
+            (
+                carrier.pos[0] + math.cos(base_angle) * 70.0,
+                carrier.pos[1] + math.sin(base_angle) * 70.0,
+            ),
+        )
+        if 0.05 < t < 1.0 and lateral < 32.0:
+            front_pressure += 1.0
+    front_pressure = min(2.0, front_pressure)
+
+    options: list[DribbleOption] = []
+    for offset, name in offsets:
+        angle = base_angle + offset
+        target = (
+            carrier.pos[0] + math.cos(angle) * 82.0,
+            carrier.pos[1] + math.sin(angle) * 82.0,
+        )
+        target = (
+            clamp(target[0], carrier.radius, cfg.width - carrier.radius),
+            clamp(target[1], carrier.radius, cfg.height - carrier.radius),
+        )
+
+        space = 999.0
+        for opponent in model.players:
+            if opponent.team == carrier.team:
+                continue
+            lateral, t = point_segment_distance(opponent.pos, carrier.pos, target)
+            if 0.02 < t < 1.0:
+                space = min(space, lateral)
+        if space > 900.0:
+            space = 80.0
+
+        progress = _progress_of(model, carrier.team, target[0]) - carrier.progress
+        forward = math.cos(offset)
+        boundary = min(
+            target[0], cfg.width - target[0], target[1], cfg.height - target[1]
+        )
+        score = (
+            0.42 * clamp(space / 60.0, 0.0, 1.0)
+            + 0.22 * clamp(0.5 + forward, 0.0, 1.0)
+            + 0.22 * clamp(0.5 + progress * 3.0, 0.0, 1.0)
+            + 0.14 * clamp(boundary / 70.0, 0.0, 1.0)
+        )
+        if offset == 0.0:
+            score -= 0.18 * front_pressure
+        else:
+            score += 0.05 * front_pressure
+        options.append(
+            DribbleOption(
+                name=name,
+                target=target,
+                score=clamp(score, 0.0, 1.0),
+                space=space,
+                progress=progress,
+            )
+        )
+
+    options.sort(key=lambda option: option.score, reverse=True)
+    return options
+
+
+def best_dribble_option(model: "SoccerModel", carrier: "PlayerAgent") -> DribbleOption | None:
+    options = dribble_options(model, carrier)
     return options[0] if options else None
 
 

@@ -33,6 +33,7 @@ class Ball(mesa.Agent):
         self.last_touch = None
         self.last_kick_context: tuple[Any, str] | None = None
         self.kick_cooldown = 0
+        self.loose_lock = 0
         self.is_shot = False
         self.shot_target: tuple[float, float] | None = None
         self.shot_tick = -1
@@ -56,6 +57,7 @@ class Ball(mesa.Agent):
         self.owner = player
         self.velocity = [0.0, 0.0]
         self.kick_cooldown = 0
+        self.loose_lock = 0
         self.last_touch = player
         self.is_shot = False
         self.shot_target = None

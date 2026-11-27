@@ -174,6 +174,10 @@ def _dribble_forward(agent: "PlayerAgent") -> bool:
     return agent.has_ball
 
 
+def _feint_if_blocked(agent: "PlayerAgent") -> bool:
+    return agent.should_feint()
+
+
 def _chase_loose(agent: "PlayerAgent") -> bool:
     return agent.model.ball.owner is None and agent.is_chaser()
 
@@ -208,6 +212,7 @@ RULES: tuple[tuple[str, RuleCondition, RuleFactory, int], ...] = (
     ("pass_if_better", _pass_if_better, lambda a: Action("PASS"), 92),
     ("pass_if_pressed", _pass_if_pressed, lambda a: Action("PASS"), 84),
     ("dribble_forward", _dribble_forward, lambda a: Action("DRIBBLE"), 70),
+    ("feint_if_blocked", _feint_if_blocked, lambda a: Action("FEINT"), 76),
     ("chase_loose_ball", _chase_loose, lambda a: Action("CHASE"), 60),
     ("defend_opponent", _defend_against_opponent, lambda a: Action("DEFEND"), 55),
     ("support_teammate", _support_teammate, lambda a: Action("SUPPORT"), 50),

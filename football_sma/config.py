@@ -76,6 +76,14 @@ class SimConfig:
     tackle_def_bonus: float = 0.15
     gk_dive_speed_factor: float = 1.25
 
+    # --- Duels / récupération du ballon -------------------------------------
+    duel_contact_margin: float = 6.0
+    duel_cooldown: int = 12
+    loose_ball_lock: int = 4
+    stumble_ticks: int = 10
+    fall_ticks: int = 24
+    control_cooldown: int = 3
+
     # --- Seuils tactiques ----------------------------------------------------
     min_shot_xg: float = 0.12
     min_pass_score: float = 0.52
@@ -306,6 +314,12 @@ class SimConfig:
             gk_dive_speed_factor=float(
                 goalkeeper_data.get("dive_speed_factor", 1.25)
             ),
+            duel_contact_margin=float(duel_data.get("contact_margin", 6.0)),
+            duel_cooldown=int(duel_data.get("cooldown", 12)),
+            loose_ball_lock=int(duel_data.get("loose_ball_lock", 4)),
+            stumble_ticks=int(duel_data.get("stumble_ticks", 10)),
+            fall_ticks=int(duel_data.get("fall_ticks", 24)),
+            control_cooldown=int(duel_data.get("control_cooldown", 3)),
             min_shot_xg=float(tactical_data.get("min_shot_xg", 0.12)),
             min_pass_score=float(tactical_data.get("min_pass_score", 0.52)),
             max_ticks=int(sim_data.get("max_ticks", 2000)),

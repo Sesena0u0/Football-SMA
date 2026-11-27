@@ -17,6 +17,7 @@ ATTRIBUTE_DEFAULTS: dict[str, int] = {
     "acceleration": 65,
     "stamina": 70,
     "strength": 65,
+    "balance": 65,
     "agility": 65,
     # technique / passe
     "technique": 65,
@@ -57,6 +58,7 @@ class PlayerAttributes:
     acceleration: int = 65
     stamina: int = 70
     strength: int = 65
+    balance: int = 65
     agility: int = 65
     technique: int = 65
     short_passing: int = 65

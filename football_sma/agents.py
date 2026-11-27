@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 import mesa
 
-from . import goalkeeper, tactics
+from . import goalkeeper, movement, tactics
 from .attributes import PlayerAttributes
 from .behaviours import (
     Action,
@@ -132,6 +132,8 @@ class PlayerAgent(mesa.Agent):
         # --- Déplacement ------------------------------------------------
         self.prev_pos = home_pos
         self.move_target = home_pos
+        self.velocity = (0.0, 0.0)
+        self.heading = 0.0
         self.was_advanced = False
         self.protect_ticks = 0
         self.tackle_cooldown = 0
@@ -144,6 +146,10 @@ class PlayerAgent(mesa.Agent):
         self.gk_distribute_cooldown = 0
         self.gk_dive_dir = 0
         self.gk_dive_target: tuple[float, float] | None = None
+        self.duel_state = "NONE"
+        self.duel_timer = 0
+        self.control_cooldown = 0
+        self.feint_ticks = 0
 
         # Petit flottement autour du poste : évite l'effet « robot ».
         self.roam_offset = (0.0, 0.0)
@@ -246,6 +252,43 @@ class PlayerAgent(mesa.Agent):
             self._role_pos_cache = tactics.role_position(self)
         return self._role_pos_cache
 
+    def update_duel_state(self) -> None:
+        if self.control_cooldown > 0:
+            self.control_cooldown -= 1
+        if self.feint_ticks > 0:
+            self.feint_ticks -= 1
+        if self.duel_state in ("STUMBLE", "FALL"):
+            if self.duel_timer > 0:
+                self.duel_timer -= 1
+            if self.duel_timer <= 0:
+                if self.duel_state == "FALL":
+                    self.duel_state = "RECOVER"
+                    self.duel_timer = 5
+                else:
+                    self.duel_state = "NONE"
+        elif self.duel_state == "RECOVER":
+            self.duel_timer -= 1
+            if self.duel_timer <= 0:
+                self.duel_state = "NONE"
+
+    def movement_speed(self) -> float:
+        if self.duel_state == "FALL":
+            return 0.0
+        base = self.speed
+        if self.duel_state == "STUMBLE":
+            return base * 0.45
+        if self.duel_state == "RECOVER":
+            return base * 0.62
+        if self.has_ball:
+            dribbling = self.attributes.dribbling / 100.0
+            factor = 0.78 + 0.12 * dribbling
+            if self.protect_ticks > 0:
+                factor *= 0.72
+            if self.pressure == "HIGH":
+                factor *= 0.92
+            base *= factor
+        return base
+
     def update_roam(self) -> None:
         """Petit déplacement erratique dans la zone, pour éviter l'effet robot."""
         if self.role == "GK" or self.roam_radius <= 0:
@@ -303,6 +346,20 @@ class PlayerAgent(mesa.Agent):
         if self._dribble_cache is None:
             self._dribble_cache = tactics.dribble_quality(self.model, self)
         return self._dribble_cache
+
+    def best_dribble_option(self) -> tactics.DribbleOption | None:
+        return tactics.best_dribble_option(self.model, self)
+
+    def should_feint(self) -> bool:
+        if not self.has_ball:
+            return False
+        option = self.best_dribble_option()
+        if option is None or not option.name.startswith("CUT"):
+            return False
+        opponent, distance = self.model.nearest_player(
+            self.pos, team=self.opponent_team, exclude=self
+        )
+        return opponent is not None and distance < 62.0 and option.space > 24.0
 
     def tactical_scores(self) -> tactics.TacticalScores:
         return tactics.TacticalScores(
@@ -629,6 +686,8 @@ class PlayerAgent(mesa.Agent):
                 return Action("SHOOT")
             if option is not None and option.score >= cfg.min_pass_score:
                 return Action("PASS")
+            if self.should_feint():
+                return Action("FEINT")
             return Action("DRIBBLE")
 
         if intention == "KEEP_POSSESSION":
@@ -650,6 +709,8 @@ class PlayerAgent(mesa.Agent):
                     and shot.defenders_in_cone <= 1
                 ):
                     return Action("SHOOT")
+                if self.should_feint():
+                    return Action("FEINT")
                 return Action("DRIBBLE")
             return Action("SUPPORT")
 
@@ -848,17 +909,7 @@ class PlayerAgent(mesa.Agent):
 
     def _move_toward(self, target: tuple[float, float]) -> float:
         self.move_target = target
-        dx = target[0] - self.pos[0]
-        dy = target[1] - self.pos[1]
-        distance = math.hypot(dx, dy)
-        if distance < 1e-6:
-            return 0.0
-        step = min(self.speed * (0.92 if self.has_ball else 1.0), distance)
-        new_pos = self._clamp(
-            (self.pos[0] + dx / distance * step, self.pos[1] + dy / distance * step)
-        )
-        self.model.space.move_agent(self, new_pos)
-        return step
+        return movement.steer(self, target)
 
     def _move_away(self, position: tuple[float, float], distance: float = 45.0) -> None:
         dx = self.pos[0] - position[0]
@@ -884,21 +935,11 @@ class PlayerAgent(mesa.Agent):
         return self._clamp(tactics.defensive_point(self))
 
     def _dribble_target(self) -> tuple[float, float]:
+        option = self.best_dribble_option()
+        if option is not None:
+            return option.target
         cfg = self.model.cfg
-        goal = (cfg.opponent_goal_x(self.team), cfg.height / 2.0)
-        opponent, distance = self.model.nearest_player(
-            self.pos, team=self.opponent_team, exclude=self
-        )
-        if opponent is not None and distance < 80:
-            side = 1.0 if self.pos[1] >= opponent.pos[1] else -1.0
-            goal = (
-                goal[0],
-                max(
-                    cfg.goal_top + 15.0,
-                    min(cfg.goal_bottom - 15.0, goal[1] + side * 90.0),
-                ),
-            )
-        return goal
+        return (cfg.opponent_goal_x(self.team), cfg.height / 2.0)
 
     def _shoot_target(self) -> tuple[float, float]:
         cfg = self.model.cfg
@@ -943,9 +984,20 @@ class PlayerAgent(mesa.Agent):
             self._move_toward(tuple(ball.pos))
         elif action.name == "DRIBBLE":
             if self.has_ball:
-                self._move_toward(self._dribble_target())
+                target = action.target_pos or self._dribble_target()
+                self._move_toward(target)
             else:
                 self._move_toward(tuple(ball.pos))
+        elif action.name == "FEINT":
+            option = self.best_dribble_option()
+            target = action.target_pos
+            if target is None and option is not None:
+                target = option.target
+            if target is not None:
+                self.feint_ticks = 8
+                self._move_toward(target)
+            elif self.has_ball:
+                self._move_toward(self._dribble_target())
         elif action.name == "PASS":
             option = self.best_pass_option()
             if self.has_ball and option is not None:
@@ -1023,6 +1075,12 @@ class PlayerAgent(mesa.Agent):
         self.last_reward = 0.0
         self.last_rule = None
         self.prev_pos = tuple(self.pos)
+        self.update_duel_state()
+        if self.duel_state == "FALL":
+            self.last_action = None
+            self.last_module = "duel"
+            self.last_reason = "au sol après un duel"
+            return
         self.update_roam()
         if self.tackle_cooldown > 0:
             self.tackle_cooldown -= 1
@@ -1184,8 +1242,14 @@ class PlayerAgent(mesa.Agent):
         self.gk_distribute_cooldown = 0
         self.gk_dive_dir = 0
         self.gk_dive_target: tuple[float, float] | None = None
+        self.duel_state = "NONE"
+        self.duel_timer = 0
+        self.control_cooldown = 0
+        self.feint_ticks = 0
         self.roam_offset = (0.0, 0.0)
         self.roam_target = (0.0, 0.0)
+        self.velocity = (0.0, 0.0)
+        self.heading = 0.0
 
     # ======================================================== explicabilité
     def explain_decision(self, action: Action, module: str) -> dict[str, Any]:

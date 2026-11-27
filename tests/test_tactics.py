@@ -72,8 +72,8 @@ def test_dribble_quality_drops_with_defender_ahead(factory):
     assert blocked < free
 
 
-def test_tackle_takes_ball(factory):
-    model = factory("reactive", tackle_chance=1.0)
+def test_tackle_does_not_teleport_ball(factory):
+    model = factory("reactive")
     owner = player(model, "Red", "MID")
     tackler = player(model, "Blue", "DEF")
     model.space.move_agent(owner, (400.0, 250.0))
@@ -81,9 +81,11 @@ def test_tackle_takes_ball(factory):
     model.ball.attach_to(owner)
 
     model._resolve_tackles()
-    assert model.ball.owner is tackler
-    assert model.stats["tackles"] == 1
-    assert owner.tackle_cooldown > 0
+    assert model.stats["duels"] == 1
+    assert model.ball.owner is not tackler
+    if model.ball.owner is None:
+        assert model.ball.loose_lock > 0
+        assert model.ball.last_touch is tackler
 
 
 def test_team_positions_are_in_bounds(factory):
