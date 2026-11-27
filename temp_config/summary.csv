@@ -1,0 +1,5 @@
+mode,seed,ticks,score_red,score_blue,goals,passes,passes_completed,passes_progressive,pass_success,pass_progressive_rate,shots,shots_on_target,xg_sum,xg_avg,bad_shots,key_passes,tackles,interceptions,ball_losses,captures,replans,plans_created,plan_actions,messages,belief_revisions,intentions_abandoned,intention_changes,plans_invalidated,plan_conflicts,q_updates,possession_red,possession_blue,possession_red_pct,possession_blue_pct,reward_red,reward_blue,reward_total,episode_seed
+reactive,0,50,0,0,0,3,2,2,0.6666666666666666,1.0,0,0,0,0.0,0,0,1,1,2,3,0,0,0,0,1049,0,0,0,0,0,16,1,32.0,2.0,1.5,-6.0,-4.5,0
+bdi,0,50,0,0,0,3,2,1,0.6666666666666666,0.5,0,0,0,0.0,0,0,1,0,1,2,0,0,0,0,1019,64,24,0,0,0,15,2,30.0,4.0,-3.0,2.5,-0.5,0
+bdi_plan,0,50,0,0,0,1,1,1,1.0,1.0,0,0,0,0.0,0,0,0,0,0,1,1,17,1,0,973,18,10,0,0,0,45,0,90.0,0.0,3.0,0.0,3.0,0
+hybrid,0,50,0,0,0,1,1,1,1.0,1.0,0,0,0,0.0,0,0,0,0,0,1,1,17,1,2,973,18,10,0,0,0,45,0,90.0,0.0,3.0,0.0,3.0,0

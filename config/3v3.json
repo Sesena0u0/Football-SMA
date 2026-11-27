@@ -1,0 +1,154 @@
+{
+  "field": {
+    "width": 800,
+    "height": 500,
+    "goal_width": 160
+  },
+  "ball": {
+    "friction": 0.985,
+    "mass": 0.43,
+    "drag": 0.0015,
+    "restitution": 0.55,
+    "max_speed": 30
+  },
+  "coordinates": "own_goal",
+  "simulation": {
+    "mode": "bdi_plan",
+    "max_ticks": 1800,
+    "seed": 3
+  },
+  "teams": {
+    "Red": [
+      {
+        "role": "GK",
+        "position": [
+          0.06,
+          0.5
+        ],
+        "speed": 2.0,
+        "attributes": {
+          "strength": 68,
+          "technique": 62,
+          "short_passing": 60,
+          "long_passing": 68,
+          "vision": 62,
+          "composure": 72,
+          "reflexes": 80,
+          "handling": 78,
+          "diving": 76,
+          "gk_positioning": 82,
+          "kicking": 70
+        }
+      },
+      {
+        "role": "DEF",
+        "position": [
+          0.28,
+          0.5
+        ],
+        "speed": 2.4,
+        "attributes": {
+          "pace": 58,
+          "stamina": 76,
+          "strength": 76,
+          "technique": 62,
+          "short_passing": 68,
+          "long_passing": 62,
+          "vision": 64,
+          "composure": 68,
+          "defensive_awareness": 82,
+          "tackling": 80,
+          "interception": 78,
+          "marking": 80,
+          "aggression": 70
+        }
+      },
+      {
+        "role": "FWD",
+        "position": [
+          0.62,
+          0.5
+        ],
+        "speed": 2.7,
+        "attributes": {
+          "pace": 74,
+          "acceleration": 76,
+          "strength": 66,
+          "technique": 78,
+          "finishing": 84,
+          "shot_power": 80,
+          "composure": 78,
+          "off_ball": 82,
+          "dribbling": 80,
+          "positioning": 72
+        }
+      }
+    ],
+    "Blue": [
+      {
+        "role": "GK",
+        "position": [
+          0.06,
+          0.5
+        ],
+        "speed": 2.0,
+        "attributes": {
+          "strength": 68,
+          "technique": 62,
+          "short_passing": 60,
+          "long_passing": 68,
+          "vision": 62,
+          "composure": 72,
+          "reflexes": 80,
+          "handling": 78,
+          "diving": 76,
+          "gk_positioning": 82,
+          "kicking": 70
+        }
+      },
+      {
+        "role": "DEF",
+        "position": [
+          0.28,
+          0.5
+        ],
+        "speed": 2.4,
+        "attributes": {
+          "pace": 58,
+          "stamina": 76,
+          "strength": 76,
+          "technique": 62,
+          "short_passing": 68,
+          "long_passing": 62,
+          "vision": 64,
+          "composure": 68,
+          "defensive_awareness": 82,
+          "tackling": 80,
+          "interception": 78,
+          "marking": 80,
+          "aggression": 70
+        }
+      },
+      {
+        "role": "FWD",
+        "position": [
+          0.62,
+          0.5
+        ],
+        "speed": 2.7,
+        "attributes": {
+          "pace": 74,
+          "acceleration": 76,
+          "strength": 66,
+          "technique": 78,
+          "finishing": 84,
+          "shot_power": 80,
+          "composure": 78,
+          "off_ball": 82,
+          "dribbling": 80,
+          "positioning": 72
+        }
+      }
+    ]
+  }
+}
