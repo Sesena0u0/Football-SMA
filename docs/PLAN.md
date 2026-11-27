@@ -191,6 +191,14 @@ Légende : `[ ]` à faire · `[~]` en cours · `[x]` fait et testé
 - [x] buts visibles même en vue complète (marge autour du terrain)
 - [x] tests de chargement 11v11 (116 tests verts)
 
+### J14 bis — Performance 11v11
+- [x] cache tactique par joueur et par tick (`shot`, `pass`, `dribble`)
+- [x] options de passe/dribble/tir calculées uniquement pour le porteur
+- [x] cache par équipe de `pressing_player` et `chaser_ids`
+- [x] `rl_state` et `plan_for` allégés pour les joueurs sans ballon
+- [x] 5v5 : ~2,5 ms/tick ; 11v11 : ~7 ms/tick (contre ~29 ms avant)
+- [x] 11v11 : 60 FPS possible ; 1000 ticks en ~5,7 s au lieu de ~70 s
+
 ### J15 — Habillage pixel art
 - [x] `football_sma/sprites.py` : chargement des feuilles 16×16 et des JSON
 - [x] fond `ol0` retiré par flood-fill (les zones sombres internes restent)

@@ -804,7 +804,7 @@ class SoccerModel(mesa.Model):
                     state=pass_info["state"],
                     action="PASS",
                 )
-                receiver_quality = tactics.shot_quality(self, player).xg
+                receiver_quality = player.shot_quality().xg
                 if receiver_quality >= 0.12:
                     self.stats["key_passes"] += 1
                     self.add_reward(

@@ -194,7 +194,7 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
         open_score = clamp(receiver_open / 75.0, 0.0, 1.0)
         progress_score = clamp(0.5 + progress * 2.5, 0.0, 1.0)
         distance_score = clamp(1.0 - abs(pass_distance - 130.0) / 330.0, 0.0, 1.0)
-        mate_shot = shot_quality(model, mate).xg
+        mate_shot = mate.shot_quality().xg
         danger_bonus = clamp(mate_shot / 0.22, 0.0, 1.0)
 
         attrs = passer.attributes
@@ -440,19 +440,34 @@ def _progress(model: "SoccerModel", team: str, x: float) -> float:
     return clamp((x - own) / (opp - own), 0.0, 1.0)
 
 
+def _ensure_team_cache(model: "SoccerModel") -> None:
+    tick = model.match_tick
+    if getattr(model, "_team_cache_tick", -1) != tick:
+        model._team_cache_tick = tick
+        model._chaser_cache = {}
+        model._pressing_cache = {}
+
+
 def chaser_ids(model: "SoccerModel", team: str) -> set[int]:
     """Joueurs autorisés à chasser le ballon libre.
 
     Un seul joueur de champ normalement ; deux si le ballon est dans notre
     tiers défensif (urgence). Les autres gardent leur poste.
     """
+    _ensure_team_cache(model)
+    cached = model._chaser_cache.get(team)
+    if cached is not None:
+        return cached
     outfield = [p for p in model.team_players[team] if p.role != "GK"]
     if not outfield:
+        model._chaser_cache[team] = set()
         return set()
     ball_progress = _progress(model, team, model.ball.pos[0])
     count = 2 if ball_progress < 0.34 else 1
     outfield.sort(key=lambda p: distance(p.pos, model.ball.pos))
-    return {p.unique_id for p in outfield[:count]}
+    result = {p.unique_id for p in outfield[:count]}
+    model._chaser_cache[team] = result
+    return result
 
 
 def role_position(agent: "PlayerAgent") -> tuple[float, float]:
@@ -564,6 +579,10 @@ def pressing_player(
     model: "SoccerModel", team: str, exclude_gk: bool = True
 ) -> "PlayerAgent | None":
     """Joueur de champ le plus proche du ballon : responsable du pressing."""
+    _ensure_team_cache(model)
+    cached = model._pressing_cache.get(team)
+    if cached is not None:
+        return cached
     best = None
     best_distance = float("inf")
     for player in model.team_players[team]:
@@ -573,13 +592,14 @@ def pressing_player(
         if d < best_distance:
             best_distance = d
             best = player
+    model._pressing_cache[team] = best
     return best
 
 
 def support_point(agent: "PlayerAgent") -> tuple[float, float]:
     """Position de soutien selon le rôle, la largeur et l'espace libre."""
     model = agent.model
-    target = role_position(agent)
+    target = agent.role_position()
     if phase_of(model, agent) != "attack":
         return target
 
@@ -606,7 +626,7 @@ def defensive_point(agent: "PlayerAgent") -> tuple[float, float]:
     ball = model.ball.pos
 
     if agent.role == "GK":
-        return role_position(agent)
+        return agent.role_position()
 
     presser = pressing_player(model, agent.team)
     if presser is agent:
@@ -622,7 +642,7 @@ def defensive_point(agent: "PlayerAgent") -> tuple[float, float]:
 
     # Les autres tiennent leur zone, avec un léger resserrement sur l'adversaire
     # le plus proche s'il est dans leur secteur.
-    target = role_position(agent)
+    target = agent.role_position()
     nearest = None
     nearest_distance = float("inf")
     for opponent in model.team_players[agent.opponent_team]:

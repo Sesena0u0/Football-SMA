@@ -164,6 +164,7 @@ class PlayerAgent(mesa.Agent):
         self._shot_cache = None
         self._pass_cache = None
         self._dribble_cache = None
+        self._dribble_options_cache = None
         self._team_cache_tick = -1
         self._chaser_cache = False
         self._pressing_cache = False
@@ -325,6 +326,7 @@ class PlayerAgent(mesa.Agent):
             self._shot_cache = None
             self._pass_cache = None
             self._dribble_cache = None
+            self._dribble_options_cache = None
 
     def shot_quality(self) -> tactics.ShotQuality:
         self._ensure_tactical_cache()
@@ -349,7 +351,17 @@ class PlayerAgent(mesa.Agent):
         return self._dribble_cache
 
     def best_dribble_option(self) -> tactics.DribbleOption | None:
-        return tactics.best_dribble_option(self.model, self)
+        self._ensure_tactical_cache()
+        if self._dribble_options_cache is None:
+            self._dribble_options_cache = tactics.dribble_options(self.model, self)
+        options = self._dribble_options_cache
+        return options[0] if options else None
+
+    def dribble_options(self) -> list[tactics.DribbleOption]:
+        self._ensure_tactical_cache()
+        if self._dribble_options_cache is None:
+            self._dribble_options_cache = tactics.dribble_options(self.model, self)
+        return self._dribble_options_cache
 
     def should_feint(self) -> bool:
         if not self.has_ball:
@@ -450,8 +462,7 @@ class PlayerAgent(mesa.Agent):
         return option.space > 26.0
 
     def forward_dribble_option(self) -> "tactics.DribbleOption | None":
-        options = tactics.dribble_options(self.model, self)
-        for option in options:
+        for option in self.dribble_options():
             if option.name == "FORWARD":
                 return option
         return None
@@ -497,7 +508,9 @@ class PlayerAgent(mesa.Agent):
         _nearest, opp_distance = self.model.nearest_player(
             self.pos, team=self.opponent_team, exclude=self
         )
-        mate = self.best_mate()
+        # Les options de passe ne sont utiles qu'au porteur : on évite de
+        # calculer tout le voisinage pour les 21 autres joueurs.
+        mate = self.best_mate() if self.has_ball else None
         mate_free = False
         if mate is not None:
             _mate_opp, mate_opp_distance = self.model.nearest_player(
@@ -705,7 +718,7 @@ class PlayerAgent(mesa.Agent):
             state.add(BALL_MIDDLE)
         else:
             state.add(BALL_DEFENSIVE)
-        if self.best_mate() is not None and self.best_mate_free():
+        if self.has_ball and self.best_mate() is not None and self.best_mate_free():
             state.add(MATE_FREE)
         return frozenset(state)
 
@@ -732,7 +745,11 @@ class PlayerAgent(mesa.Agent):
         return not applicable(first, self.symbolic_state())
 
     def plan_for(self, intention: str | None) -> list[str]:
-        if intention is None:
+        if intention is None or not self.has_ball:
+            self.plan_computed_for = intention
+            return []
+        if intention not in ("SCORE", "PROGRESS", "KEEP_POSSESSION"):
+            self.plan_computed_for = intention
             return []
         option = self.best_pass_option()
         shot = self.shot_quality()
@@ -791,9 +808,10 @@ class PlayerAgent(mesa.Agent):
 
     def action_for_intention(self) -> Action:
         intention = self.intention
-        option = self.best_pass_option()
-        shot = self.shot_quality()
-        dribble = self.dribble_quality()
+        has_ball = self.has_ball
+        option = self.best_pass_option() if has_ball else None
+        shot = self.shot_quality() if has_ball else None
+        dribble = self.dribble_quality() if has_ball else 0.0
         cfg = self.model.cfg
 
         if self.role == "GK" and self.has_ball:
@@ -970,6 +988,8 @@ class PlayerAgent(mesa.Agent):
 
     # ============================================================ learning
     def rl_state(self) -> tuple[str, str, bool, bool, bool, str, int]:
+        if not self.has_ball:
+            return (self.zone_label, self.pressure, False, False, False, "LOW", 0)
         option = self.best_pass_option()
         shot = self.shot_quality()
         mate_free = bool(option is not None and option.receiver_open > 38.0)
