@@ -9,7 +9,12 @@
     "mass": 0.43,
     "drag": 0.0015,
     "restitution": 0.55,
-    "max_speed": 30
+    "max_speed": 30,
+    "dribble_reach": 27,
+    "dribble_offset": 13,
+    "control_loss_distance": 48,
+    "touch_cooldown": 3,
+    "dribble_speed_factor": 1.35
   },
   "coordinates": "own_goal",
   "simulation": {

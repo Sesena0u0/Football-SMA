@@ -110,8 +110,23 @@ Hors du porteur, `tactics.py` fournit aussi :
   l'urgence offensive augmente quand l'équipe ne tire plus, et les cibles
   récentes sont évitées.
 
-## 4 ter. Configuration JSON
+## 4 quater. Ballon libre, touches et mouvement
 
+Le ballon n'est pas collé au porteur. `ball.owner` garde le rôle de
+**contrôleur logique**, mais la position du ballon reste physique :
+
+- à chaque tick, le porteur peut donner une impulsion de touche vers un point
+  devant lui (`dribble_reach`, `touch_cooldown`) ;
+- si le ballon est trop loin (`control_loss_distance`), il perd le contrôle ;
+- une réception dépend de `first_touch`, `composure` et de la vitesse du ballon ;
+- les passes/tirs libèrent le ballon ; il voyage, rebondit et peut être intercepté.
+
+Le déplacement des joueurs est inertiel (`movement.py`) : accélération,
+décélération, rotation limitée par `agility`, impossibilité de faire un demi-tour
+instantané. Un dribble rapide ou un virage sec peut donc faire échapper le
+ballon.
+
+## 4 ter. Configuration JSON
 `SimConfig.from_json(path)` permet de définir :
 
 - le nombre de joueurs par équipe et, pour chacun, son rôle (`GK`, `DEF`, `MID`,
@@ -132,8 +147,9 @@ globale. Le schéma complet et des exemples sont dans `config/README.md`
 - Terrain continu 800 × 500, buts de 160 de haut.
 - 5 joueurs par équipe : `GK, DEF, DEF, MID, FWD`.
 - Red attaque vers la droite, Blue vers la gauche.
-- Le ballon est **porté** (collé devant le joueur) ou **libre** (passe/tir).
-- Capture : joueur le plus proche dans un rayon de 17 unités.
+- Le ballon est un objet physique libre ; le porteur le pousse par touches.
+- Capture : joueur le plus proche dans un rayon de contrôle, avec une première
+  touche qui peut échouer si le ballon est trop rapide.
 - But : le ballon franchit la ligne dans la lucarne ; score + remise en jeu.
 - Les chevauchements sont résolus par une poussée symétrique.
 

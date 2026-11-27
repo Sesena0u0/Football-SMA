@@ -18,8 +18,8 @@ renforcement (TP5), puis intégration hybride (TP6).
 L'objectif n'est pas de reproduire fidèlement les règles du football, mais de
 rendre **observables, explicables et comparables** les mécanismes de décision :
 perception locale, croyances, désirs, intentions, plans, messages, apprentissage.
-Le terrain est continu, chaque action dure un tick, et le ballon est attaché au
-porteur sauf pendant une passe ou un tir.
+Le terrain est continu, chaque action dure un tick, le ballon reste un objet
+physique libre et le porteur le pousse par touches (il n'est plus collé).
 
 ## 2. Modèle de jeu
 
@@ -34,10 +34,14 @@ porteur sauf pendant une passe ou un tir.
 - La vitesse d'une passe ou d'un tir est calculée à partir de ces attributs et de
   la physique du ballon (masse, friction, rebond, vitesse maximale), pas d'une
   constante globale.
+- Le ballon n'est pas collé au joueur : il est poussé par touches, peut lui
+  échapper, et la réception dépend de `first_touch`.
+- Les déplacements sont inertiels : accélération, décélération et rotation
+  limitée ; un joueur ne peut pas faire un demi-tour instantané.
 - Le gardien a des états `READY`, `DIVE`, `GET_UP`, `HOLD` ; il peut sortir,
   capter à la main, plonger latéralement, parer ou dégager.
 - Possession : un joueur capture le ballon s'il est le plus proche dans un rayon
-  de 17 unités ; le ballon est alors collé devant lui.
+  de contrôle ; le ballon n'est pas collé, il est poussé par touches.
 - Passe/tir : le ballon est libéré avec une vitesse et une friction ; il peut
   être intercepté.
 - But : franchissement de la ligne dans la lucarne, puis remise en jeu.
@@ -72,6 +76,8 @@ Le diagramme complet est dans `docs/ARCHITECTURE.md`. Les modules sont séparés
 |---|---|
 | `agents.py` | orchestrateur, actions, intentions, trace |
 | `attributes.py` | attributs physiques, techniques, mentaux et gardien |
+| `movement.py` | accélération, décélération, rotation limitée |
+| `duels.py` | contacts, poussées, ballon libre |
 | `behaviours.py` | automate, subsomption, règles de production |
 | `kick.py` | vitesse et précision des passes/tirs selon le joueur |
 | `goalkeeper.py` | états et décisions du gardien |

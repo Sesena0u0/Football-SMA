@@ -448,17 +448,70 @@ class SoccerModel(mesa.Model):
             return True
         return False
 
+    def _update_ball_control(self, owner: PlayerAgent) -> bool:
+        """Le ballon reste libre : le porteur le pousse par petites touches."""
+        ball = self.ball
+        cfg = self.cfg
+        if owner.role == "GK" and owner.gk_state == "HOLD":
+            # Exception : le gardien tient le ballon à la main.
+            self._attach_ball_to_owner()
+            return True
+
+        speed = math.hypot(*owner.velocity)
+        if speed > 0.05:
+            direction = (owner.velocity[0] / speed, owner.velocity[1] / speed)
+        else:
+            direction = (float(owner.attack_sign), 0.0)
+        offset = cfg.dribble_offset + 0.05 * owner.attributes.dribbling
+        desired = (
+            owner.pos[0] + direction[0] * offset,
+            owner.pos[1] + direction[1] * offset,
+        )
+        distance_to_owner = math.hypot(
+            ball.pos[0] - owner.pos[0], ball.pos[1] - owner.pos[1]
+        )
+        if distance_to_owner > cfg.control_loss_distance:
+            ball.owner = None
+            ball.last_touch = owner
+            self.stats["lost_control"] += 1
+            return False
+
+        if ball.touch_cooldown <= 0 and distance_to_owner <= cfg.dribble_reach:
+            dx = desired[0] - ball.pos[0]
+            dy = desired[1] - ball.pos[1]
+            distance = math.hypot(dx, dy)
+            if distance > 0.5:
+                max_speed = owner.movement_speed() * cfg.dribble_speed_factor
+                desired_speed = min(max_speed, max(1.0, distance * 0.65))
+                desired_vx = dx / distance * desired_speed
+                desired_vy = dy / distance * desired_speed
+                control = 0.30 + 0.45 * (owner.attributes.ball_control / 100.0)
+                ball.velocity = [
+                    ball.velocity[0] + (desired_vx - ball.velocity[0]) * control,
+                    ball.velocity[1] + (desired_vy - ball.velocity[1]) * control,
+                ]
+                ball.touch_cooldown = cfg.touch_cooldown
+                ball.last_touch = owner
+        return True
+
     def _step_ball(self) -> None:
         ball = self.ball
         if ball.kick_cooldown > 0:
             ball.kick_cooldown -= 1
         if ball.loose_lock > 0:
             ball.loose_lock -= 1
+        if ball.touch_cooldown > 0:
+            ball.touch_cooldown -= 1
 
-        if ball.owner is not None:
-            self._attach_ball_to_owner()
-            self._check_shot_zone(ball.owner)
-            return
+        owner = ball.owner
+        if owner is not None:
+            if owner.role == "GK" and owner.gk_state == "HOLD":
+                self._attach_ball_to_owner()
+                self._check_shot_zone(owner)
+                return
+            self._update_ball_control(owner)
+            if ball.owner is not None:
+                self._check_shot_zone(ball.owner)
 
         cfg = self.cfg
         x, y = ball.pos
@@ -503,6 +556,8 @@ class SoccerModel(mesa.Model):
         self.space.move_agent(ball, (nx, ny))
 
         # Capture : le joueur le plus proche dans le rayon de contrôle.
+        if ball.owner is not None:
+            return
         if ball.kick_cooldown > 0 or ball.loose_lock > 0:
             return
         nearest = None
@@ -693,6 +748,28 @@ class SoccerModel(mesa.Model):
         previous_owner = self.last_owner
         pass_info = self.active_pass
 
+        # Première touche : un ballon trop rapide peut échapper au contrôle.
+        speed = ball.speed()
+        first_touch = player.attributes.first_touch / 100.0
+        composure = player.attributes.composure / 100.0
+        control_chance = (
+            0.65
+            + 0.28 * first_touch
+            + 0.07 * composure
+            - min(0.30, speed * 0.012)
+        )
+        if player.pressure == "HIGH":
+            control_chance -= 0.10
+        if self.prng.random() > max(0.08, min(0.96, control_chance)):
+            self.stats["failed_controls"] += 1
+            ball.velocity = [
+                ball.velocity[0] * 0.35 + self.prng.uniform(-1.5, 1.5),
+                ball.velocity[1] * 0.35 + self.prng.uniform(-1.5, 1.5),
+            ]
+            ball.loose_lock = 2
+            player.control_cooldown = 2
+            return
+
         if pass_info is not None:
             passer: PlayerAgent = pass_info["passer"]
             if player.team == passer.team:
@@ -736,11 +813,15 @@ class SoccerModel(mesa.Model):
                 action=previous_owner.last_action_name,
             )
 
-        ball.attach_to(player)
+        ball.owner = player
+        ball.velocity = [ball.velocity[0] * 0.10, ball.velocity[1] * 0.10]
+        ball.kick_cooldown = 0
+        ball.loose_lock = 0
+        ball.touch_cooldown = 0
+        ball.last_touch = player
         player.control_cooldown = self.cfg.control_cooldown
         self.last_owner = player
         self.stats["captures"] += 1
-        self._attach_ball_to_owner()
 
     def _score_goal(self, team: str) -> None:
         cfg = self.cfg
@@ -918,6 +999,8 @@ class SoccerModel(mesa.Model):
             "interceptions": self.stats["interceptions"],
             "ball_losses": self.stats["ball_losses"],
             "captures": self.stats["captures"],
+            "lost_control": self.stats["lost_control"],
+            "failed_controls": self.stats["failed_controls"],
             "duels": self.stats["duels"],
             "duels_won": self.stats["duels_won"],
             "loose_balls": self.stats["loose_balls"],

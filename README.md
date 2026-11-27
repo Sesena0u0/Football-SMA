@@ -76,7 +76,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-78 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+93 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien et un smoke test
 des expériences.
@@ -131,6 +131,8 @@ football_sma/
   agents.py        PlayerAgent : orchestrateur et actions
   attributes.py    attributs 0–100 (physique, technique, mental, gardien)
   behaviours.py    FSM TP0, subsomption TP1, règles de production
+  movement.py       accélération, décélération, rotation limitée
+  duels.py          contacts, poussées, ballon libre
   kick.py          impulsion de passe/tir selon la force et la technique
   goalkeeper.py    états READY / DIVE / GET_UP / HOLD du gardien
   tactics.py       xG, lignes de passe, dribble, pressing, marquage
@@ -158,8 +160,14 @@ results/           sorties générées
 - Le ballon est **attaché au porteur** ; il ne vole que pendant une passe ou un tir.
 - La simulation est **déterministe** à graine fixée (`random.Random` interne).
 - Le modèle n'importe jamais pygame : les expériences tournent en headless.
+- La **physique du déplacement** est inertielle : accélération, décélération,
+  rotation limitée ; un joueur ne peut pas inverser sa course instantanément.
+- Le **ballon n'est pas collé** : le porteur le pousse par touches, un virage
+  serré ou une course trop rapide peut le faire échapper, et la réception dépend
+  de `first_touch`.
 - Une couche `tactics.py` évalue avant d'agir : xG approximatif, angle et défenseurs
   dans le cône de tir, lignes de passe, ouverture du receveur, espace de dribble.
+  Les passes dont la ligne est coupée sont rejetées.
 - **Discipline de poste** : un ou deux joueurs seulement chassent/pressent le
   ballon ; les autres tiennent leur zone. Un défenseur peut monter quand l'équipe
   attaque (limite à ~46 % du terrain) mais redescend en défense ; un attaquant

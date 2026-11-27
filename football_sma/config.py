@@ -68,6 +68,11 @@ class SimConfig:
     ball_drag: float = 0.0015
     ball_restitution: float = 0.55
     ball_max_speed: float = 30.0
+    dribble_reach: float = 27.0
+    dribble_offset: float = 13.0
+    control_loss_distance: float = 48.0
+    touch_cooldown: int = 3
+    dribble_speed_factor: float = 1.35
 
     # --- Duels / tacles ------------------------------------------------------
     tackle_radius: float = 30.0
@@ -306,6 +311,11 @@ class SimConfig:
             ball_drag=float(ball_data.get("drag", 0.0015)),
             ball_restitution=float(ball_data.get("restitution", 0.55)),
             ball_max_speed=float(ball_data.get("max_speed", 30.0)) * ball_scale,
+            dribble_reach=float(ball_data.get("dribble_reach", 27.0)),
+            dribble_offset=float(ball_data.get("dribble_offset", 13.0)),
+            control_loss_distance=float(ball_data.get("control_loss_distance", 48.0)),
+            touch_cooldown=int(ball_data.get("touch_cooldown", 3)),
+            dribble_speed_factor=float(ball_data.get("dribble_speed_factor", 1.35)),
             kick_cooldown=int(ball_data.get("kick_cooldown", 3)),
             tackle_radius=float(duel_data.get("tackle_radius", 30.0)),
             tackle_cooldown=int(duel_data.get("tackle_cooldown", 10)),

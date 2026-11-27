@@ -53,7 +53,12 @@ celles du JSON si elles sont fournies.
     "drag": 0.0015,
     "restitution": 0.55,
     "max_speed": 30,
-    "kick_cooldown": 3
+    "kick_cooldown": 3,
+    "dribble_reach": 27,
+    "dribble_offset": 13,
+    "control_loss_distance": 48,
+    "touch_cooldown": 3,
+    "dribble_speed_factor": 1.35
   },
   "coordinates": "own_goal",
   "player_speed_scale": 1.0,
@@ -164,8 +169,18 @@ Si `speed` est absent, il est déduit de `pace` :
 - `friction`, `drag` : ralentissement au sol et résistance de l'air.
 - `restitution` : rebond sur les poteaux/limites.
 - `max_speed` : plafond physique.
+- `dribble_reach` : distance maximale du pied pour pousser le ballon.
+- `dribble_offset` : distance visée devant le porteur.
+- `control_loss_distance` : au-delà, le porteur perd le ballon.
+- `touch_cooldown` : ticks entre deux touches de dribble.
+- `dribble_speed_factor` : vitesse maximale du ballon poussé.
 - `speed` d'un joueur : déplacement par tick.
 - `player_speed_scale` et `ball_speed_scale` : multiplicateurs globaux.
+
+Le ballon n'est **pas collé** au joueur : il reste physique. Le porteur le
+pousse par petites impulsions ; un virage trop sec, un ballon trop rapide ou une
+distance trop grande peut lui faire perdre le contrôle. La réception dépend de
+`first_touch`, `composure` et de la vitesse du ballon.
 
 La vitesse de passe dépend du type de passe, de la distance, de `strength`,
 `technique`, `short_passing`/`long_passing`/`crossing` et de la fatigue.
