@@ -28,6 +28,59 @@ def test_goal_is_detected(factory):
     assert model.stats["goals"] == 1
 
 
+def test_goal_ball_stays_in_net_before_reset(factory):
+    model = factory()
+    cfg = model.cfg
+    scorer = next(p for p in model.team_players["Red"] if p.role == "FWD")
+    model.ball.owner = None
+    model.ball.last_touch = scorer
+    model.ball.last_kick_context = (scorer.last_rl_state, "SHOOT")
+    model.ball.pos = (cfg.width - 20.0, cfg.height / 2.0)
+    model.ball.velocity = [22.0, 0.0]
+    model.ball.kick_cooldown = 0
+    model._step_ball()
+
+    assert model.score["Red"] == 1
+    assert model.goal_pause > 0
+    assert model.goal_side == "Red"
+    # Le ballon est derrière la ligne, dans la profondeur du filet.
+    assert cfg.width <= model.ball.pos[0] <= cfg.width + cfg.goal_depth
+
+    for _ in range(10):
+        model._step_goal_pause()
+    assert cfg.width <= model.ball.pos[0] <= cfg.width + cfg.goal_depth
+    assert cfg.goal_top <= model.ball.pos[1] <= cfg.goal_bottom
+    assert model.score["Red"] == 1
+
+
+def test_ball_behind_line_outside_goal_bounces(factory):
+    model = factory()
+    cfg = model.cfg
+    model.ball.owner = None
+    model.ball.pos = (cfg.width - 5.0, cfg.goal_top - 40.0)
+    model.ball.velocity = [20.0, 0.0]
+    model.ball.kick_cooldown = 0
+    model._step_ball()
+    assert model.score["Red"] == 0
+    assert model.ball.pos[0] <= cfg.width
+
+
+def test_goal_resets_to_center_after_pause(factory):
+    model = factory()
+    cfg = model.cfg
+    model.ball.owner = None
+    model.ball.pos = (cfg.width - 20.0, cfg.height / 2.0)
+    model.ball.velocity = [22.0, 0.0]
+    model.ball.kick_cooldown = 0
+    model._step_ball()
+    for _ in range(cfg.goal_pause_ticks + 2):
+        model._step_goal_pause()
+    assert abs(model.ball.pos[0] - cfg.width / 2.0) < 30.0
+    assert abs(model.ball.pos[1] - cfg.height / 2.0) < 30.0
+    assert model.goal_pause == 0
+    assert model.goal_side is None
+
+
 def test_ball_follows_owner(factory):
     model = factory()
     owner = model.ball.owner

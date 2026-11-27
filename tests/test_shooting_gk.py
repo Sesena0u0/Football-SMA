@@ -101,6 +101,29 @@ def test_goalkeeper_does_not_handle_outside_box(factory):
     assert model.stats["gk_blocks"] >= 1
 
 
+def test_goalkeeper_attacks_loose_ball_in_box(factory):
+    model = factory("bdi_plan")
+    gk = next(p for p in model.team_players["Red"] if p.role == "GK")
+    model.space.move_agent(gk, (44.0, 250.0))
+    model.ball.owner = None
+    model.ball.pos = (80.0, 250.0)
+    model.ball.velocity = [-2.0, 0.0]
+    action = goalkeeper.decide(gk)
+    assert action.name in ("GK_RUSH", "GK_CATCH")
+    assert action.name != "GK_POSITION"
+
+
+def test_goalkeeper_attacks_ball_rolling_toward_goal(factory):
+    model = factory("bdi_plan")
+    gk = next(p for p in model.team_players["Red"] if p.role == "GK")
+    model.space.move_agent(gk, (44.0, 250.0))
+    model.ball.owner = None
+    model.ball.pos = (200.0, 250.0)
+    model.ball.velocity = [-4.0, 0.0]
+    action = goalkeeper.decide(gk)
+    assert action.name in ("GK_RUSH", "GK_CATCH")
+
+
 def test_goalkeeper_hands_inside_box(factory):
     model = factory("bdi_plan")
     gk = next(p for p in model.team_players["Red"] if p.role == "GK")

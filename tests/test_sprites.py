@@ -109,6 +109,25 @@ def test_viewer_draws_with_sprites(factory):
     viewer.draw()
 
 
+def test_viewer_draws_dynamic_goal_net(factory):
+    model = factory("reactive", max_ticks=30)
+    viewer = Viewer(model)
+    cfg = model.cfg
+    model.ball.owner = None
+    model.ball.pos = (cfg.width - 20.0, cfg.height / 2.0)
+    model.ball.velocity = [22.0, 0.0]
+    model.ball.kick_cooldown = 0
+    model._step_ball()
+    assert model.goal_pause > 0
+    for _ in range(6):
+        model._step_goal_pause()
+    assert model.net_impulse > 0.0
+    viewer.draw()
+    viewer.view_mode = "full"
+    viewer._camera_ready = False
+    viewer.draw()
+
+
 def test_ball_is_sorted_behind_or_in_front(factory, monkeypatch):
     model = factory("reactive", max_ticks=30)
     viewer = Viewer(model)

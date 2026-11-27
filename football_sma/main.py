@@ -22,6 +22,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=None, help="graine aléatoire")
     parser.add_argument("--max-ticks", type=int, default=None, help="ticks par match")
     parser.add_argument("--config", default=None, help="fichier JSON de configuration (joueurs, vitesses, terrain)")
+    parser.add_argument("--test", action="store_true", help="lance l'ancien viewer et démarre un match immédiatement")
+    parser.add_argument("--game", action="store_true", help="lance le nouveau jeu (menu d'accueil)")
     parser.add_argument("--fps", type=int, default=60)
     parser.add_argument("--ticks-per-frame", type=int, default=1)
     parser.add_argument("--learn", action="store_true", default=None, help="apprendre pendant la démo")
@@ -109,7 +111,26 @@ def main(argv: list[str] | None = None) -> None:
 
         run_experiments(args)
         return
-    run_live(args)
+
+    legacy = (
+        args.test
+        or args.config is not None
+        or args.mode is not None
+        or args.max_ticks is not None
+        or args.trace
+        or args.learn is not None
+        or args.epsilon is not None
+        or args.no_auto_reset
+        or args.no_render_info
+        or args.ticks_per_frame != 1
+    )
+    if legacy:
+        run_live(args)
+        return
+
+    from .game.app import run_game
+
+    run_game()
 
 
 if __name__ == "__main__":  # pragma: no cover

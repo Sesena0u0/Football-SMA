@@ -35,6 +35,10 @@ class PlayerSpec:
     position: tuple[float, float]
     speed: float | None = None
     attributes: PlayerAttributes = PlayerAttributes()
+    name: str = ""
+    number: int = 0
+    player_id: str = ""
+    positions: tuple[str, ...] = ()
 
 
 @dataclass
@@ -48,6 +52,8 @@ class SimConfig:
     role_layout: tuple[str, ...] = ("GK", "DEF", "DEF", "MID", "FWD")
     rosters: dict[str, list[PlayerSpec]] | None = None
     goal_width: float = 160.0
+    # 0 = profondeur calculée automatiquement (proportionnelle à la largeur).
+    goal_depth: float = 0.0
 
     # --- Géométrie -----------------------------------------------------------
     player_radius: float = 10.0
@@ -106,7 +112,9 @@ class SimConfig:
     min_pass_score: float = 0.52
 
     # --- Déroulement ---------------------------------------------------------
+    sides_swapped: bool = False
     max_ticks: int = 2000
+    goal_pause_ticks: int = 90
     mode: Mode = "hybrid"
     seed: int | None = None
     collect_interval: int = 10
@@ -175,7 +183,8 @@ class SimConfig:
     @property
     def attack_sign(self) -> dict[str, int]:
         """+1 : attaque vers la droite, -1 : vers la gauche."""
-        return {"Red": 1, "Blue": -1}
+        red = -1 if self.sides_swapped else 1
+        return {"Red": red, "Blue": -red}
 
     # ------------------------------------------------------------------ utils
     @property
@@ -187,10 +196,11 @@ class SimConfig:
         return (self.height + self.goal_width) / 2.0
 
     def own_goal_x(self, team: str) -> float:
-        return 0.0 if team == "Red" else self.width
+        red_goal = self.width if self.sides_swapped else 0.0
+        return red_goal if team == "Red" else self.width - red_goal
 
     def opponent_goal_x(self, team: str) -> float:
-        return self.width if team == "Red" else 0.0
+        return self.width - self.own_goal_x(team)
 
     def resolve_position(
         self, team: str, normalized: tuple[float, float]
@@ -308,6 +318,7 @@ class SimConfig:
             width=width,
             height=height,
             goal_width=float(field_data.get("goal_width", 160.0)),
+            goal_depth=float(field_data.get("goal_depth", 0.0)),
             player_radius=float(field_data.get("player_radius", 10.0)),
             ball_radius=float(ball_data.get("radius", 7.0)),
             control_radius=float(field_data.get("control_radius", 17.0)),
@@ -371,6 +382,7 @@ class SimConfig:
             min_shot_xg=float(tactical_data.get("min_shot_xg", 0.12)),
             min_pass_score=float(tactical_data.get("min_pass_score", 0.52)),
             max_ticks=int(sim_data.get("max_ticks", 2000)),
+            goal_pause_ticks=int(sim_data.get("goal_pause_ticks", 90)),
             mode=str(sim_data.get("mode", "hybrid")),
             seed=sim_data.get("seed"),
             collect_interval=int(sim_data.get("collect_interval", 10)),
@@ -395,6 +407,9 @@ class SimConfig:
     def __post_init__(self) -> None:
         if self.mode not in MODES:
             raise ValueError(f"mode inconnu : {self.mode!r} (attendu : {MODES})")
+        if self.goal_depth <= 0.0:
+            # Un filet assez profond pour que le ballon y reste visible.
+            self.goal_depth = max(30.0, self.goal_width * 0.30)
         if self.rosters is not None:
             for team in ("Red", "Blue"):
                 specs = self.rosters.get(team)

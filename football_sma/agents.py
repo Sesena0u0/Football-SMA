@@ -70,6 +70,10 @@ class PlayerAgent(mesa.Agent):
         home_pos: tuple[float, float],
         speed: float,
         attributes: PlayerAttributes | None = None,
+        name: str = "",
+        number: int = 0,
+        player_id: str = "",
+        positions: tuple[str, ...] = (),
     ) -> None:
         super().__init__(model)
         cfg = model.cfg
@@ -79,6 +83,11 @@ class PlayerAgent(mesa.Agent):
         self.home_pos = home_pos
         self.speed = speed
         self.attributes = attributes or PlayerAttributes()
+        self.name = name
+        self.number = number
+        self.player_id = player_id
+        self.natural_positions = positions or (role,)
+        self.display_name = name or f"{team} {role}{slot}"
         self.radius = cfg.player_radius
         self.opponent_team = "Blue" if team == "Red" else "Red"
         self.attack_sign = 1 if team == "Red" else -1

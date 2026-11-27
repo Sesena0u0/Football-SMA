@@ -150,7 +150,8 @@ globale. Le schéma complet et des exemples sont dans `config/README.md`
 - Le ballon est un objet physique libre ; le porteur le pousse par touches.
 - Capture : joueur le plus proche dans un rayon de contrôle, avec une première
   touche qui peut échouer si le ballon est trop rapide.
-- But : le ballon franchit la ligne dans la lucarne ; score + remise en jeu.
+- But : le ballon franchit la ligne dans le cadre, entre dans le filet, y est
+  retenu par la physique de la toile, puis remis en jeu après une courte pause.
 - Les chevauchements sont résolus par une poussée symétrique.
 
 ## 5. Croyances (TP2)

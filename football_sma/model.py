@@ -50,6 +50,12 @@ class SoccerModel(mesa.Model):
         self.match_tick = 0
         self.done = False
         self.score: dict[str, int] = {"Red": 0, "Blue": 0}
+        self.goal_pause = 0
+        self.goal_pause_team: str | None = None
+        self.goal_side: str | None = None
+        self.net_impulse = 0.0
+        self.net_phase = 0
+        self.net_center_y = cfg.height / 2.0
         self.kickoff_team = "Red"
         self.match_rewards: dict[str, float] = {"Red": 0.0, "Blue": 0.0}
         self.possession_ticks: dict[str, int] = {"Red": 0, "Blue": 0, "None": 0}
@@ -120,6 +126,10 @@ class SoccerModel(mesa.Model):
                         home_pos=(home_x, home_y),
                         speed=speed,
                         attributes=spec.attributes,
+                        name=spec.name,
+                        number=spec.number,
+                        player_id=spec.player_id,
+                        positions=spec.positions,
                     )
                     self.space.place_agent(player, (home_x, home_y))
                     self.players.append(player)
@@ -169,6 +179,13 @@ class SoccerModel(mesa.Model):
 
         self.match_tick = 0
         self.done = False
+        self.cfg.sides_swapped = False
+        self.goal_pause = 0
+        self.goal_pause_team = None
+        self.goal_side = None
+        self.net_impulse = 0.0
+        self.net_phase = 0
+        self.net_center_y = self.cfg.height / 2.0
         self.bus.clear()
         self.active_pass = None
         self.last_owner = None
@@ -176,6 +193,49 @@ class SoccerModel(mesa.Model):
         self.pass_patterns.clear()
         self.last_shot_tick = 0
         self._setup_kickoff(kickoff_team or self.kickoff_team)
+
+    def kickoff(self, team: str) -> None:
+        """Remise au centre sans effacer le score ni les statistiques."""
+        self._setup_kickoff(team)
+
+    def switch_sides(self) -> None:
+        """Change de moitié de terrain à la mi-temps."""
+        self.cfg.sides_swapped = not self.cfg.sides_swapped
+        for player in self.players:
+            player.attack_sign *= -1
+            player.home_pos = (
+                self.cfg.width - player.home_pos[0],
+                player.home_pos[1],
+            )
+            player.on_reset()
+        self.team_plans = []
+        self._team_cache_tick = -1
+        self._pressing_cache = {}
+        self._role_pos_cache = None
+
+    def replace_agent(self, outgoing: PlayerAgent, incoming: PlayerAgent) -> None:
+        """Remplace un joueur sur le terrain (changement en cours de match)."""
+        team = outgoing.team
+        if outgoing in self.players:
+            self.players.remove(outgoing)
+        if outgoing in self.team_players[team]:
+            self.team_players[team].remove(outgoing)
+        try:
+            self.space.remove_agent(outgoing)
+        except Exception:  # pragma: no cover - Mesa tolère mal les doublons
+            pass
+        if self.ball.owner is outgoing:
+            self.ball.owner = None
+            self.ball.velocity = [0.0, 0.0]
+            self.ball.loose_lock = self.cfg.loose_ball_lock
+            self.last_owner = None
+        self.players.append(incoming)
+        self.team_players[team].append(incoming)
+        self.space.place_agent(incoming, incoming.home_pos)
+        self.team_plans = []
+        self._team_cache_tick = -1
+        self._pressing_cache = {}
+        self._role_pos_cache = None
 
     def _setup_kickoff(self, kickoff_team: str) -> None:
         cfg = self.cfg
@@ -237,6 +297,12 @@ class SoccerModel(mesa.Model):
             return
         self.tick += 1
         self.match_tick += 1
+
+        if self.goal_pause > 0:
+            self._step_goal_pause()
+            if self.match_tick >= self.cfg.max_ticks:
+                self.done = True
+            return
 
         # Messages du tick précédent.
         self.bus.deliver(self.players)
@@ -541,16 +607,19 @@ class SoccerModel(mesa.Model):
         if self._goalkeeper_intervention(nx, ny):
             return
 
-        # But côté gauche (attaque de Blue) / côté droit (attaque de Red).
-        if nx - ball.radius <= 0.0:
+        # But côté gauche / côté droit : l'équipe qui attaque ce but marque.
+        # Après la mi-temps, les côtés sont inversés via cfg.sides_swapped.
+        left_scorer = "Red" if cfg.opponent_goal_x("Red") <= 0.0 else "Blue"
+        right_scorer = "Red" if cfg.opponent_goal_x("Red") >= cfg.width else "Blue"
+        if nx <= 0.0:
             if cfg.goal_top <= ny <= cfg.goal_bottom:
-                self._score_goal("Blue")
+                self._score_goal(left_scorer)
                 return
             nx = ball.radius
             vx = -vx * ball.restitution
-        elif nx + ball.radius >= cfg.width:
+        elif nx >= cfg.width:
             if cfg.goal_top <= ny <= cfg.goal_bottom:
-                self._score_goal("Red")
+                self._score_goal(right_scorer)
                 return
             nx = cfg.width - ball.radius
             vx = -vx * ball.restitution
@@ -875,11 +944,116 @@ class SoccerModel(mesa.Model):
                 "score_red": self.score["Red"],
                 "score_blue": self.score["Blue"],
                 "scorer_id": scorer.unique_id if scorer is not None else None,
+                "scorer_name": scorer.display_name if scorer is not None else "",
+                "scorer_number": scorer.number if scorer is not None else 0,
+                "positions": {
+                    player.unique_id: (float(player.pos[0]), float(player.pos[1]))
+                    for player in self.players
+                },
+                "ball_pos": (float(self.ball.pos[0]), float(self.ball.pos[1])),
             }
         )
 
         conceding = "Blue" if team == "Red" else "Red"
-        self._setup_kickoff(conceding)
+
+        # Le ballon reste dans le filet : on ne remet pas tout de suite au
+        # centre. Il conserve sa vitesse, le filet va l'absorber.
+        depth = cfg.goal_depth
+        speed = self.ball.speed()
+        self.ball.owner = None
+        self.ball.is_shot = False
+        self.ball.loose_lock = 999
+        # Le ballon est déjà derrière la ligne ; on le garde dedans et on
+        # laisse la physique du filet faire le reste.
+        if cfg.opponent_goal_x(team) >= cfg.width:
+            net_x = max(cfg.width, float(self.ball.pos[0]))
+        else:
+            net_x = min(0.0, float(self.ball.pos[0]))
+        net_y = max(
+            cfg.goal_top + self.ball.radius,
+            min(cfg.goal_bottom - self.ball.radius, self.ball.pos[1]),
+        )
+        # Le filet est hors du terrain Mesa : on positionne le ballon
+        # directement (la grille spatiale ne gère pas cette zone).
+        self.ball.pos = (net_x, net_y)
+        self.ball.velocity = [
+            self.ball.velocity[0] * 0.90,
+            self.ball.velocity[1] * 0.90,
+        ]
+
+        self.goal_side = team
+        self.goal_pause = max(1, cfg.goal_pause_ticks)
+        self.goal_pause_team = conceding
+        self.net_impulse = max(0.25, min(1.8, speed / 14.0))
+        self.net_phase = 0
+        self.net_center_y = net_y
+        self.net_depth = depth
+
+    def _step_goal_pause(self) -> None:
+        """Physique du ballon dans le filet jusqu'à la remise en jeu."""
+        cfg = self.cfg
+        ball = self.ball
+        depth = cfg.goal_depth
+        radius = ball.radius
+        if self.goal_side is not None and cfg.opponent_goal_x(self.goal_side) >= cfg.width:
+            # x = width : ligne de but ; x = width + depth : fond du filet.
+            front_x = cfg.width
+            back_x = cfg.width + depth
+            sign = 1.0
+        else:
+            front_x = 0.0
+            back_x = -depth
+            sign = -1.0
+        y_min = cfg.goal_top + radius * 0.5
+        y_max = cfg.goal_bottom - radius * 0.5
+
+        x, y = ball.pos
+        vx, vy = ball.velocity
+        x += vx
+        y += vy
+
+        # Fond du filet : le ballon est retenu, il ne sort pas derrière.
+        if sign > 0:
+            if x > back_x - radius * 0.5:
+                x = back_x - radius * 0.5
+                vx = -abs(vx) * 0.30
+            # Le filet ne le laisse pas repasser la ligne pendant la pause.
+            if x < front_x:
+                x = front_x
+                vx = abs(vx) * 0.30
+        else:
+            if x < back_x + radius * 0.5:
+                x = back_x + radius * 0.5
+                vx = abs(vx) * 0.30
+            if x > front_x:
+                x = front_x
+                vx = -abs(vx) * 0.30
+
+        # Côtés du filet.
+        if y < y_min:
+            y = y_min
+            vy = abs(vy) * 0.30
+        elif y > y_max:
+            y = y_max
+            vy = -abs(vy) * 0.30
+
+        ball.velocity = [vx * 0.94, vy * 0.94]
+        # Le ballon est derrière la ligne, hors de la grille Mesa.
+        ball.pos = (x, y)
+
+        # Le filet ondule puis se calme.
+        self.net_phase += 1
+        self.net_impulse *= 0.965
+        if self.net_impulse < 0.02:
+            self.net_impulse = 0.0
+        self.net_center_y = y
+        self.goal_pause -= 1
+        if self.goal_pause <= 0:
+            team = self.goal_pause_team or "Red"
+            self._setup_kickoff(team)
+            self.goal_pause = 0
+            self.goal_side = None
+            self.net_impulse = 0.0
 
     # ============================================================ rewards
     def add_reward(

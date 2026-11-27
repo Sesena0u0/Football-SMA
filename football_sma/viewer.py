@@ -32,7 +32,9 @@ class Viewer:
         max_w = max(800, min(1200, screen_w - 80))
         max_h = max(500, min(760, screen_h - 200))
 
-        self.goal_margin = max(12.0, cfg.width * 0.015, cfg.height * 0.015)
+        self.goal_margin = max(
+            12.0, cfg.goal_depth + 8.0, cfg.width * 0.015, cfg.height * 0.015
+        )
         # Fenêtre intérieure aux bords de l'écran, au bon ratio, avec une marge
         # pour voir les buts même en vue « terrain complet ».
         fit = min(
@@ -162,6 +164,117 @@ class Viewer:
             max(1, int(h * self.scale)),
         )
 
+    # --------------------------------------------------------------- filets
+    def _net_deform(
+        self, x: float, y: float, side: int
+    ) -> tuple[float, float]:
+        """Déforme la toile autour du ballon (physique visuelle du filet)."""
+        model = self.model
+        impulse = getattr(model, "net_impulse", 0.0)
+        goal_side = getattr(model, "goal_side", None)
+        if impulse <= 0.001 or goal_side is None:
+            return x, y
+        active = (
+            side > 0 and self.model.cfg.opponent_goal_x(goal_side) >= self.model.cfg.width
+        ) or (
+            side < 0 and self.model.cfg.opponent_goal_x(goal_side) <= 0.0
+        )
+        if not active:
+            return x, y
+
+        cfg = model.cfg
+        depth = max(cfg.goal_depth, 1.0)
+        if side > 0:
+            u = (x - cfg.width) / depth
+        else:
+            u = -x / depth
+        u = max(0.0, min(1.0, u))
+
+        bx, by = model.ball.pos
+        spread = max(26.0, cfg.goal_width * 0.30)
+        dy = (y - by) / spread
+        bulge = impulse * math.exp(-(dy * dy)) * (u ** 1.5)
+        wave = (
+            math.sin(model.net_phase * 0.42 + u * 7.0 + dy * 2.0)
+            * 3.0
+            * impulse
+            * u
+        )
+        return (
+            x + side * bulge * depth * 0.55,
+            y + wave + (y - by) * bulge * 0.18,
+        )
+
+    def _net_point(
+        self, x: float, y: float, side: int
+    ) -> tuple[int, int]:
+        wx, wy = self._net_deform(x, y, side)
+        return self._p((wx, wy))
+
+    def _draw_goal(self, cfg, side: int) -> None:
+        """Dessine un but avec un filet en mailles qui se déforme."""
+        depth = cfg.goal_depth
+        top, bottom = cfg.goal_top, cfg.goal_bottom
+        front_x = 0.0 if side < 0 else cfg.width
+        back_x = -depth if side < 0 else cfg.width + depth
+        net_color = (205, 218, 212)
+        frame_color = (248, 248, 248)
+        line_w = max(1, int(1.4 * self.scale))
+
+        # Mailles : lignes de profondeur puis lignes de largeur.
+        steps_depth = 7
+        steps_width = 12
+        for i in range(steps_depth + 1):
+            u = i / steps_depth
+            x = front_x + side * depth * u
+            pygame.draw.line(
+                self.screen,
+                net_color,
+                self._net_point(x, top, side),
+                self._net_point(x, bottom, side),
+                1,
+            )
+        for j in range(steps_width + 1):
+            v = j / steps_width
+            y = top + (bottom - top) * v
+            pygame.draw.line(
+                self.screen,
+                net_color,
+                self._net_point(front_x, y, side),
+                self._net_point(back_x, y, side),
+                1,
+            )
+
+        # Cadre : poteaux, barre et fond.
+        pygame.draw.line(
+            self.screen,
+            frame_color,
+            self._p((front_x, top)),
+            self._p((front_x, bottom)),
+            line_w + 1,
+        )
+        pygame.draw.line(
+            self.screen,
+            frame_color,
+            self._net_point(back_x, top, side),
+            self._net_point(back_x, bottom, side),
+            line_w,
+        )
+        pygame.draw.line(
+            self.screen,
+            frame_color,
+            self._p((front_x, top)),
+            self._net_point(back_x, top, side),
+            line_w,
+        )
+        pygame.draw.line(
+            self.screen,
+            frame_color,
+            self._p((front_x, bottom)),
+            self._net_point(back_x, bottom, side),
+            line_w,
+        )
+
     def draw(self) -> None:
         self._update_camera()
         model = self.model
@@ -194,16 +307,9 @@ class Viewer:
             self.screen, white, self._p((center_x, center_y)), max(2, self._r(4.0))
         )
 
-        # Buts.
-        goal_depth = max(8.0, cfg.width * 0.012)
-        left_goal = self._world_rect(
-            -goal_depth, cfg.goal_top, goal_depth, cfg.goal_width
-        )
-        right_goal = self._world_rect(
-            cfg.width, cfg.goal_top, goal_depth, cfg.goal_width
-        )
-        pygame.draw.rect(self.screen, (235, 235, 235), left_goal)
-        pygame.draw.rect(self.screen, (235, 235, 235), right_goal)
+        # Buts : filet dynamique (le ballon y est retenu et déforme la toile).
+        self._draw_goal(cfg, -1)
+        self._draw_goal(cfg, 1)
 
         # Surfaces de réparation (proportionnelles au terrain).
         box_w = cfg.width * 0.17

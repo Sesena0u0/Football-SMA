@@ -34,6 +34,30 @@ KEEPER_BLUE = {
     (224, 184, 28): (47, 98, 196),
     (255, 240, 112): (106, 162, 240),
 }
+BLUE_SHADES = ((22, 52, 110), (47, 98, 196), (106, 162, 240))
+KEEPER_SHADES = ((138, 106, 16), (224, 184, 28), (255, 240, 112))
+
+
+def _rgb(value: str | tuple[int, int, int]) -> tuple[int, int, int]:
+    if isinstance(value, tuple):
+        return value
+    text = value.strip().lstrip("#")
+    return tuple(int(text[index : index + 2], 16) for index in (0, 2, 4))
+
+
+def _shade_map(base: tuple[tuple[int, int, int], ...], target: tuple[str, ...]) -> dict[tuple[int, int, int], tuple[int, int, int]]:
+    return {source: _rgb(color) for source, color in zip(base, target)}
+
+
+def _keeper_map(color: str) -> dict[tuple[int, int, int], tuple[int, int, int]]:
+    primary = _rgb(color)
+    dark = tuple(max(0, int(channel * 0.45)) for channel in primary)
+    light = tuple(min(255, int(channel + (255 - channel) * 0.55)) for channel in primary)
+    return {
+        KEEPER_SHADES[0]: dark,
+        KEEPER_SHADES[1]: primary,
+        KEEPER_SHADES[2]: light,
+    }
 
 PLAYER_ROWS = {
     "idle_down": (0, 2),
@@ -168,8 +192,15 @@ class _Sheet:
 class SpriteBank:
     """Charge et met en cache les frames du pack pixel art."""
 
-    def __init__(self, asset_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        asset_dir: Path | None = None,
+        player_palettes: dict[str, tuple[str, ...]] | None = None,
+        keeper_colors: dict[str, str] | None = None,
+    ) -> None:
         self.asset_dir = Path(asset_dir) if asset_dir is not None else ASSET_DIR
+        self.player_palettes = player_palettes or {}
+        self.keeper_colors = keeper_colors or {}
         self.available = False
         self.error = ""
         self._cache: dict[tuple[object, ...], pygame.Surface] = {}
@@ -195,11 +226,24 @@ class SpriteBank:
 
         player = _load_sheet(player_png, player_json, PLAYER_ROWS, 16, 16)
         keeper = _load_sheet(keeper_png, keeper_json, KEEPER_ROWS, 16, 16)
+
+        blue_shirt = self.player_palettes.get("Blue")
+        red_shirt = self.player_palettes.get("Red")
+        red_map = KIT_RED if red_shirt is None else _shade_map(BLUE_SHADES, tuple(red_shirt))
+        blue_map = {} if blue_shirt is None else _shade_map(BLUE_SHADES, tuple(blue_shirt))
+
+        red_keeper = self.keeper_colors.get("Red")
+        blue_keeper = self.keeper_colors.get("Blue")
+        red_keeper_map = {} if red_keeper is None else _keeper_map(red_keeper)
+        blue_keeper_map = KEEPER_BLUE if blue_keeper is None else _keeper_map(blue_keeper)
+        if red_keeper is None:
+            red_keeper_map = {}
+
         return {
-            "player:Blue": player,
-            "player:Red": player.recoloured(KIT_RED),
-            "keeper:Red": keeper,
-            "keeper:Blue": keeper.recoloured(KEEPER_BLUE),
+            "player:Blue": player.recoloured(blue_map) if blue_map else player,
+            "player:Red": player.recoloured(red_map),
+            "keeper:Red": keeper.recoloured(red_keeper_map) if red_keeper_map else keeper,
+            "keeper:Blue": keeper.recoloured(blue_keeper_map),
         }
 
     def _load_ball(self) -> list[pygame.Surface]:

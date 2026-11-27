@@ -1,5 +1,7 @@
 # Football multi-agent — TP0 → TP6
 
+**Auteur : Sesena** — [github.com/sesena0u0](https://github.com/sesena0u0)
+
 Prototype de football multi-agent en **Python / Mesa**, construit incrémentalement
 conformément au sujet de Master 2 Systèmes Multi-Agents (ESMIA Innovation) :
 
@@ -92,7 +94,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-116 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+122 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien, les sprites pixel
 art et un smoke test des expériences.

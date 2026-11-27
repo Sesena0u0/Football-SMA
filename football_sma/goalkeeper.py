@@ -178,6 +178,16 @@ def decide(agent: "PlayerAgent") -> Action:
                     "GK_DIVE",
                     target_pos=(agent.model.cfg.own_goal_x(agent.team), target_y),
                 )
+    # Ballon libre dans la surface ou qui revient vers le but : le gardien
+    # doit sortir pour le capter, pas reculer.
+    if ball.owner is None:
+        in_box = in_own_box(agent, ball.pos)
+        goalward = ball.velocity[0] * (-agent.attack_sign) > 0.0
+        if in_box or (goalward and distance_ball <= 180.0):
+            if distance_ball <= 32.0:
+                return Action("GK_CATCH")
+            return Action("GK_RUSH")
+
     if in_own_box(agent, ball.pos) and (ball.owner is None or opponent_owner):
         if distance_ball <= 30.0:
             return Action("GK_CATCH")
