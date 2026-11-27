@@ -354,7 +354,12 @@ class PlayerAgent(mesa.Agent):
         if not self.has_ball:
             return False
         option = self.best_dribble_option()
-        if option is None or not option.name.startswith("CUT"):
+        if option is None or option.name not in (
+            "CUT_LEFT",
+            "CUT_RIGHT",
+            "LEFT",
+            "RIGHT",
+        ):
             return False
         opponent, distance = self.model.nearest_player(
             self.pos, team=self.opponent_team, exclude=self
