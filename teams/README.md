@@ -34,8 +34,6 @@ Player:
 Attributes use the 0–100 scale from `football_sma/attributes.py`. The overall
 rating and the ATT/MID/DEF team ratings are computed by the loader.
 
-`teams/schema.json` is a JSON Schema version of this contract.
-
 ## Validation
 
 ```bash

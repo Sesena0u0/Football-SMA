@@ -12,6 +12,7 @@ import pygame
 import pytest
 
 from football_sma.game import theme
+from football_sma.game.app import GameState, SquadScreen
 from football_sma.game.lineup import new_lineup
 from football_sma.game.render import MatchRenderer
 from football_sma.game.session import STATE_CELEBRATION, MatchSession, MatchSettings
@@ -44,6 +45,39 @@ def session():
     session = MatchSession(settings)
     session.start_kickoff()
     return session
+
+
+def test_lineup_role_change_keeps_single_goalkeeper():
+    teams = load_teams()
+    state = GameState(teams)
+    state.home, state.away = teams[0], teams[1]
+    state.players_per_team = 5
+    state.ensure_lineups()
+    app = SimpleNamespace(state=state, mouse=(0, 0), pop=lambda: None, push=lambda s: None)
+    screen = SquadScreen(app)
+    lineup = screen.lineup
+
+    selected = lineup.starter_ids[-1]
+    screen.selected = selected
+    screen.change_role("DEF")
+    index = lineup.starter_ids.index(selected)
+    assert lineup.slots[index].role == "DEF"
+
+    # Exactly one goalkeeper remains in the XI.
+    keepers = [
+        slot.role for slot in lineup.slots
+    ].count("GK")
+    assert keepers == 1
+
+    # A field player cannot be turned into a second goalkeeper.
+    outfield = next(
+        player_id
+        for player_id in lineup.starter_ids
+        if "GK" not in lineup.team.player(player_id).positions
+    )
+    screen.selected = outfield
+    screen.change_role("GK")
+    assert screen.error
 
 
 def test_dugout_pixel_art_asset_is_loaded():

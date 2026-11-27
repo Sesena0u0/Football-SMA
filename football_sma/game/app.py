@@ -610,20 +610,26 @@ class SquadScreen(Screen):
         app: GameApp,
         lineup: Lineup | None = None,
         *,
+        lineups: dict[str, Lineup] | None = None,
         allow_tabs: bool = True,
         team_key: str = "Red",
         title: str = "LINEUP",
         on_continue=None,
         unavailable: set[str] | None = None,
+        unavailable_by_team: dict[str, set[str]] | None = None,
     ) -> None:
         super().__init__(app)
         self.state.ensure_lineups()
         self.override = lineup
+        self.overrides = dict(lineups or {})
         self.allow_tabs = allow_tabs
         self.team_key = team_key
         self.title_text = title
         self.on_continue_cb = on_continue
         self.unavailable = set(unavailable or ())
+        self.unavailable_by_team = {
+            key: set(value) for key, value in (unavailable_by_team or {}).items()
+        }
         self.selected: str | None = None
         self.second: str | None = None
         self.error = ""
@@ -639,6 +645,14 @@ class SquadScreen(Screen):
         self.next_formation = Button(pygame.Rect(742, 96, 38, 38), ">", lambda: self.cycle_formation(1))
         self.auto_btn = Button(pygame.Rect(800, 96, 110, 38), "AUTO", self.auto_lineup)
         self.switch_btn = Button(pygame.Rect(920, 96, 120, 38), "SWITCH", self.do_switch, primary=True, enabled=False)
+        self.role_buttons: dict[str, Button] = {}
+        for index, role in enumerate(("GK", "DEF", "MID", "FWD")):
+            self.role_buttons[role] = Button(
+                pygame.Rect(760 + index * 104, 198, 96, 26),
+                role,
+                lambda role=role: self.change_role(role),
+                size=10,
+            )
         self.back = Button(pygame.Rect(40, 646, 150, 44), "BACK", self.app.pop)
         self.continue_btn = Button(
             pygame.Rect(1050, 646, 190, 44),
@@ -651,6 +665,8 @@ class SquadScreen(Screen):
 
     @property
     def lineup(self) -> Lineup:
+        if self.team_key in self.overrides:
+            return self.overrides[self.team_key]
         if self.override is not None:
             return self.override
         if self.team_key == "Red" and self.state.home_lineup is not None:
@@ -658,6 +674,11 @@ class SquadScreen(Screen):
         if self.team_key == "Blue" and self.state.away_lineup is not None:
             return self.state.away_lineup
         raise RuntimeError("lineup missing")
+
+    def unavailable_for(self, team_key: str) -> set[str]:
+        if team_key in self.unavailable_by_team:
+            return self.unavailable_by_team[team_key]
+        return self.unavailable
 
     def switch_team(self, team_key: str) -> None:
         if not self.allow_tabs:
@@ -700,9 +721,84 @@ class SquadScreen(Screen):
         self.second = None
         self.error = ""
 
+    def _current_slot_index(self) -> int | None:
+        if self.selected is None:
+            return None
+        try:
+            return self.lineup.starter_ids.index(self.selected)
+        except ValueError:
+            return None
+
+    def _refresh_role_buttons(self) -> None:
+        lineup = self.lineup
+        index = self._current_slot_index()
+        current_role = lineup.slots[index].role if index is not None else None
+        player = (
+            lineup.team.player(self.selected) if self.selected is not None else None
+        )
+        is_keeper = player is not None and "GK" in player.positions
+        available = {slot.role for slot in lineup.slots}
+        for role, button in self.role_buttons.items():
+            if player is None:
+                button.enabled = False
+                button.selected = False
+            elif role == "GK":
+                button.enabled = is_keeper and "GK" in available
+                button.selected = current_role == "GK"
+            else:
+                button.enabled = (not is_keeper) and role in available
+                button.selected = current_role == role
+
+    def change_role(self, role: str) -> None:
+        """Move the selected player into the nearest slot with this role."""
+        if self.selected is None:
+            return
+        lineup = self.lineup
+        player = lineup.team.player(self.selected)
+        if role == "GK" and "GK" not in player.positions:
+            self.error = "Only a goalkeeper can take the GK role."
+            return
+        if role != "GK" and "GK" in player.positions:
+            self.error = "The goalkeeper role is locked."
+            return
+        targets = [
+            index
+            for index, slot in enumerate(lineup.slots)
+            if slot.role == role
+        ]
+        if not targets:
+            self.error = f"No {role} slot in this formation."
+            return
+        current = self._current_slot_index()
+        if current in targets:
+            return
+        if current is not None:
+            current_pos = lineup.slot_position(current)
+            target = min(
+                targets,
+                key=lambda index: (
+                    lineup.slot_position(index)[0] - current_pos[0]
+                )
+                ** 2
+                + (
+                    lineup.slot_position(index)[1] - current_pos[1]
+                )
+                ** 2,
+            )
+        else:
+            target = targets[0]
+        occupant = lineup.slot_player(target)
+        if occupant is None:
+            lineup.assign(target, self.selected)
+        elif occupant.player_id != self.selected:
+            lineup.swap_players(self.selected, occupant.player_id)
+        self.second = None
+        self.error = ""
+        self._refresh_role_buttons()
+
     def continue_to_next(self) -> None:
         if self.on_continue_cb is not None:
-            error = self.on_continue_cb(self.lineup)
+            error = self.on_continue_cb(self.team_key, self.lineup)
             if error:
                 self.error = error
                 return
@@ -752,7 +848,9 @@ class SquadScreen(Screen):
         self._select(player.player_id)
 
     def handle_event(self, event: pygame.event.Event) -> None:
+        self._refresh_role_buttons()
         buttons = [self.prev_formation, self.next_formation, self.auto_btn, self.back, self.continue_btn]
+        buttons += list(self.role_buttons.values())
         if self.allow_tabs:
             buttons += [self.tab_home, self.tab_away]
         if self.selected is not None and self.second is not None:
@@ -814,9 +912,9 @@ class SquadScreen(Screen):
         draw_section_title(
             surface,
             f"{self.title_text}  -  {team.name}",
-            "Drag a player to a slot. Drag a slot to move it. Select two players, then SWITCH."
+            "Drag a player to a slot. Select a player, then use ROLE (GK/DEF/MID/FWD). Select two players, then SWITCH."
             if self.on_continue_cb is None
-            else "Prepare changes now; they apply at the next goal or half time.",
+            else "Prepare changes now; select a player, choose a ROLE, or swap two players. Applied at the next goal or half time.",
         )
         theme.shield(surface, team, (1170, 56), 46)
         if self.allow_tabs:
@@ -868,24 +966,35 @@ class SquadScreen(Screen):
         theme.text(surface, "SQUAD", (panel.x + 18, panel.y + 12), 16, theme.TEXT, True)
         theme.text(surface, "STARTERS", (panel.x + 18, panel.y + 34), 10, theme.LIME, True)
         theme.text(surface, "BENCH", (panel.right - 18, panel.y + 34), 10, theme.TEXT_DIM, True, "topright")
+        self._refresh_role_buttons()
+        theme.text(surface, "ROLE", (panel.x + 18, panel.y + 56), 10, theme.TEXT_MUTED, True)
+        for button in self.role_buttons.values():
+            button.draw(surface, self.app.mouse)
         self.player_rects = {}
-        y = panel.y + 52
+        y = panel.y + 86
         for player in self.lineup.team.players:
-            if player.player_id in self.unavailable:
+            if player.player_id in self.unavailable_for(self.team_key):
                 continue
-            row = pygame.Rect(panel.x + 10, y, panel.width - 20, 26)
+            row = pygame.Rect(panel.x + 10, y, panel.width - 20, 23)
             self.player_rects[player.player_id] = row
             first = player.player_id == self.selected
             second = player.player_id == self.second
             if first or second:
                 pygame.draw.rect(surface, theme.PANEL_LIGHT if first else ((92, 74, 30) if second else theme.PANEL_ALT), row)
             starter = player.player_id in self.lineup.starter_ids
-            theme.text(surface, f"{player.number:>2}", (row.x + 4, row.y + 4), 13, theme.TEXT_MUTED, True)
-            theme.text(surface, player.name, (row.x + 34, row.y + 3), 14, theme.TEXT)
-            theme.text(surface, "/".join(player.positions), (row.x + 270, row.y + 4), 11, theme.TEXT_DIM)
-            theme.text(surface, str(player.overall), (row.right - 76, row.y + 3), 14, theme.ORANGE, True, "topright")
-            theme.text(surface, "XI" if starter else "SUB", (row.right - 8, row.y + 4), 10, theme.LIME if starter else theme.TEXT_MUTED, True, "topright")
-            y += 27
+            if starter:
+                slot_index = self.lineup.starter_ids.index(player.player_id)
+                status = self.lineup.slots[slot_index].role
+                status_color = theme.LIME
+            else:
+                status = "SUB"
+                status_color = theme.TEXT_MUTED
+            theme.text(surface, f"{player.number:>2}", (row.x + 4, row.y + 3), 13, theme.TEXT_MUTED, True)
+            theme.text(surface, player.name, (row.x + 34, row.y + 2), 14, theme.TEXT)
+            theme.text(surface, "/".join(player.positions), (row.x + 270, row.y + 3), 11, theme.TEXT_DIM)
+            theme.text(surface, str(player.overall), (row.right - 76, row.y + 2), 14, theme.ORANGE, True, "topright")
+            theme.text(surface, status, (row.right - 8, row.y + 3), 10, status_color, True, "topright")
+            y += 25
         warnings = self.lineup.warnings()
         if self.error:
             theme.text(surface, self.error, (44, 630), 13, theme.RED, True)
@@ -1029,21 +1138,33 @@ class MatchScreen(Screen):
             return
         self.subs_overlay = False
         self.stats_overlay = False
-        draft = copy.deepcopy(self.session.settings.home_lineup)
+        home = copy.deepcopy(
+            self.session.pending_lineups.get(
+                "Red", self.session.settings.home_lineup
+            )
+        )
+        away = copy.deepcopy(
+            self.session.pending_lineups.get(
+                "Blue", self.session.settings.away_lineup
+            )
+        )
         self.app.push(
             SquadScreen(
                 self.app,
-                lineup=draft,
-                allow_tabs=False,
+                lineups={"Red": home, "Blue": away},
+                allow_tabs=True,
                 team_key="Red",
                 title="SUBSTITUTIONS",
                 on_continue=self._queue_lineup,
-                unavailable=set(self.session.subbed_out["Red"]),
+                unavailable_by_team={
+                    "Red": set(self.session.subbed_out["Red"]),
+                    "Blue": set(self.session.subbed_out["Blue"]),
+                },
             )
         )
 
-    def _queue_lineup(self, draft: Lineup) -> str | None:
-        return self.session.queue_lineup(draft)
+    def _queue_lineup(self, team_key: str, draft: Lineup) -> str | None:
+        return self.session.queue_lineup(team_key, draft)
 
     def close_subs(self) -> None:
         self.subs_overlay = False
@@ -1532,6 +1653,8 @@ class CreditsScreen(Screen):
 
     def draw(self, surface: pygame.Surface) -> None:
         theme.background(surface)
+        panel = pygame.Rect(170, 100, 940, 520)
+        theme.panel(surface, panel, fill=(8, 22, 34), border=theme.BORDER, radius=10)
         draw_section_title(surface, "CREDITS", "Football SMA - Manager Mode")
         lines = [
             ("CREATED BY", "Sesena"),
@@ -1540,15 +1663,14 @@ class CreditsScreen(Screen):
             ("SIMULATION", "Multi-agent football: reactive, BDI, planning, communication, Q-learning"),
             ("PIXEL ART", "Retro Football Kit - Leckie Pixel Studio (free sample)"),
             ("SOUND", "Pixabay Content License - UI sounds generated in-house"),
-            ("ASSETS", "Jersey recolouring, animations and match UI built in-house"),
             ("LICENCE", "Assets may be used in games; do not redistribute the asset files."),
         ]
-        y = 90
+        y = 116
         for title, value in lines:
-            theme.text(surface, title, (240, y), 13, theme.ORANGE, True)
-            theme.text(surface, value, (240, y + 22), 16, theme.TEXT)
-            y += 60
-        theme.text(surface, "Thanks for playing.", (240, 600), 18, theme.TEXT_DIM)
+            theme.text(surface, title, (220, y), 13, theme.ORANGE, True)
+            theme.text(surface, value, (220, y + 22), 15, theme.TEXT)
+            y += 56
+        theme.text(surface, "Thanks for playing.", (220, 580), 18, theme.TEXT_DIM)
         self.back.draw(surface, self.app.mouse)
 
 

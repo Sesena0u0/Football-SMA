@@ -55,7 +55,9 @@ viewer d'origine.
 - horloge de match `00:00 → 45:00 → 90:00` (plus de ticks affichés) ;
 - coup d’envoi manuel avec `ESPACE` / clic ;
 - filet déformable, célébration du buteur vers le coin, coéquipiers proches ;
-- changement de côté à la mi-temps.
+- changement de côté à la mi-temps ;
+- sons Pixabay pour le public, les buts et les coups de sifflet, sons d’UI générés localement ;
+- volume du tacle réduit de moitié.
 
 Crédits : **Sesena** — [github.com/sesena0u0](https://github.com/sesena0u0).
 
@@ -118,7 +120,7 @@ Options utiles :
 python -m pytest -q
 ```
 
-136 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
+137 tests couvrent le modèle, l'automate, les croyances, le BDI, la planification,
 les messages, le Q-learning, l'arbitrage réactif, l'évaluation tactique (xG/passes/
 duels), la discipline de poste, le chargement JSON, le gardien, les sprites pixel
 art et un smoke test des expériences.

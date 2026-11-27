@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+
 from football_sma.config import SimConfig
 from football_sma.game.clock import MatchClock
 from football_sma.game.formations import formations_for
@@ -125,7 +127,7 @@ def test_lineup_changes_are_queued_until_a_stoppage():
     incoming = session.available_bench("Red")[0].player_id
     draft.starter_ids[1] = incoming
     draft.set_slot_position(1, 0.10, 0.80)
-    assert session.queue_lineup(draft) is None
+    assert session.queue_lineup("Red", draft) is None
     assert session.has_pending_lineup()
     assert session.current_agent("Red", incoming) is None
     session.apply_pending_lineup()
@@ -135,4 +137,45 @@ def test_lineup_changes_are_queued_until_a_stoppage():
     assert agent is not None
     assert agent.home_pos == (80.0, 400.0)
     assert session.subs_used["Red"] == 1
+
+
+def test_substitutions_can_be_queued_for_both_teams():
+    teams = load_teams()
+    home, away = teams[0], teams[1]
+    home_lineup = new_lineup(home, 5, "2-2")
+    away_lineup = new_lineup(away, 5, "2-2")
+    session = MatchSession(
+        MatchSettings(
+            home,
+            away,
+            home_lineup,
+            away_lineup,
+            players_per_team=5,
+            half_minutes=1,
+            seed=3,
+        )
+    )
+    session.state = "PAUSED"
+    home_draft = copy.deepcopy(home_lineup)
+    away_draft = copy.deepcopy(away_lineup)
+
+    red_out = home_draft.starter_ids[1]
+    red_in = session.available_bench("Red")[0].player_id
+    home_draft.swap_players(red_out, red_in)
+
+    blue_out = away_draft.starter_ids[1]
+    blue_in = session.available_bench("Blue")[0].player_id
+    away_draft.swap_players(blue_out, blue_in)
+
+    assert session.queue_lineup("Red", home_draft) is None
+    assert session.queue_lineup("Blue", away_draft) is None
+    session.apply_pending_lineup()
+
+    assert red_in in session.settings.home_lineup.starter_ids
+    assert blue_in in session.settings.away_lineup.starter_ids
+    assert session.subs_used == {"Red": 1, "Blue": 1}
+    assert red_out in session.subbed_out["Red"]
+    assert blue_out in session.subbed_out["Blue"]
+    assert session.current_agent("Red", red_in) is not None
+    assert session.current_agent("Blue", blue_in) is not None
 
