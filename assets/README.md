@@ -8,6 +8,7 @@ back to simple vector shapes.
 - player and goalkeeper sprite sheets (16x16 frames, JSON animation metadata);
 - ball spin strip;
 - pitch tiles, dugout, palette and HUD badge;
+- game icon (`icon.png`, `icon.ico`, `icon.icns`);
 - fonts in `assets/fonts/`.
 
 The free sample of the Retro Football Kit by **Leckie Pixel Studio** is used
@@ -17,7 +18,7 @@ allowed, redistribution of the asset files is not.
 ## Sounds (`sounds/`)
 
 Crowd, goal, whistle and kick sounds come from Pixabay under the Pixabay Content
-License; UI sounds and the tackle impact were generated locally. See
+License. See
 `assets/sounds/README.md` for sources and usage.
 
 ## Fonts (`fonts/`)

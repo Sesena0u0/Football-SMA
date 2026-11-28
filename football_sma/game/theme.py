@@ -15,8 +15,9 @@ import pygame
 WIDTH = 1280
 HEIGHT = 720
 
-ROOT = Path(__file__).resolve().parents[2]
-FONT_DIR = ROOT / "assets" / "fonts"
+from ..resources import resource_path
+
+FONT_DIR = resource_path("assets", "fonts")
 
 # --- Pixel palette -----------------------------------------------------------
 BG_TOP = (7, 18, 38)

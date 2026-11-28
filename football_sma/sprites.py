@@ -15,7 +15,9 @@ from pathlib import Path
 
 import pygame
 
-ASSET_DIR = Path(__file__).resolve().parent.parent / "assets" / "apixelkit"
+from .resources import resource_path
+
+ASSET_DIR = resource_path("assets", "apixelkit")
 BACKGROUND = (20, 26, 28)
 
 # Pack colour scheme: blue shirt -> red shirt.

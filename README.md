@@ -1,5 +1,13 @@
 # Football SMA — Manager Mode
 
+[![CI](https://github.com/Sesena0u0/footy/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Sesena0u0/footy/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Sesena0u0/footy?display_name=tag&sort=semver)](https://github.com/Sesena0u0/footy/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+<p align="center">
+  <img src="assets/icon.png" width="128" alt="Football SMA icon">
+</p>
+
 A playable football management game built on a **multi-agent system (SMA)** in
 Python. Ten fictional clubs, 15-player squads, formations, substitutions, a live
 match clock and a 2D pixel-art match engine. The whole 22-agent match runs in a
@@ -42,11 +50,41 @@ fast local Mesa loop; no server or external service is required.
 
 ## Requirements
 
-- Python **3.11+**
-- Windows, Linux or macOS
-- `pygame`, `mesa`, `numpy`, `matplotlib`
+- To run the **prebuilt game**: no Python required.
+- To run from source or build: Python **3.11+**, `pygame`, `mesa`, `numpy`,
+  `matplotlib`.
 
-## Installation
+## Download a release
+
+GitHub Releases provide **one-file** builds with the assets bundled:
+
+| Platform | Assets |
+|---|---|
+| Windows | `FootballSMA-windows-x64.exe`, `FootballSMA-windows-arm64.exe` |
+| Linux | `FootballSMA-linux-x64.tar.gz`, `FootballSMA-linux-arm64.tar.gz` |
+| macOS | `FootballSMA-macos-x64.tar.gz`, `FootballSMA-macos-arm64.tar.gz` |
+
+Linux/macOS archives contain a single executable; extract and run it. On Linux:
+
+```bash
+tar -xzf FootballSMA-linux-x64.tar.gz
+chmod +x FootballSMA-linux-x64
+./FootballSMA-linux-x64
+```
+
+The macOS builds are unsigned. If Gatekeeper blocks the first launch:
+
+```bash
+xattr -d com.apple.quarantine FootballSMA-macos-arm64
+```
+
+Windows builds are also unsigned; if SmartScreen appears, choose
+**More info → Run anyway**.
+
+Builds are produced on every `v*` tag by
+[`.github/workflows/release.yml`](.github/workflows/release.yml).
+
+## Installation from source
 
 ```bash
 git clone https://github.com/sesena0u0/footy.git
@@ -164,8 +202,31 @@ football_sma/
   game/                  Playable game shell (menus, lineup, match, sound)
 teams/                   Ten fictional clubs
 assets/                  Pixel art, fonts and sounds
+packaging/               PyInstaller one-file build spec
+.github/workflows/       CI and release automation
 docs/screenshots/        README screenshots
 ```
+
+## Build a one-file executable
+
+```bash
+python -m pip install pyinstaller
+python -m PyInstaller packaging/football_sma.spec --noconfirm
+```
+
+The executable is written to `dist/FootballSMA-<platform>-<arch>` (`.exe` on
+Windows). On macOS/Linux the spec produces a Unix binary; the release workflow
+wraps it in a `.tar.gz` to preserve the executable bit.
+
+To publish a release, push a tag:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow builds Windows, Linux and macOS for both x64 and arm64, creates
+checksums and attaches the artifacts to the GitHub release.
 
 ## Tests
 

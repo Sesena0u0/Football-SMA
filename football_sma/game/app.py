@@ -26,10 +26,11 @@ from .formations import formations_for
 from .lineup import Lineup, compatibility, new_lineup
 from .render import MatchRenderer
 from .audio import AUDIO
+from ..resources import resource_path, user_data_path
 from .teams import PlayerData, TeamData, load_teams
 from .widgets import Button
 
-SAVE_DIR = Path(__file__).resolve().parents[2] / "saves"
+SAVE_DIR = user_data_path("saves")
 
 
 @dataclass
@@ -87,6 +88,12 @@ class GameApp:
         self.window_size = (int(theme.WIDTH * self.scale), int(theme.HEIGHT * self.scale))
         self.screen = pygame.display.set_mode(self.window_size)
         pygame.display.set_caption("Football SMA - Manager Mode")
+        try:
+            pygame.display.set_icon(
+                pygame.image.load(str(resource_path("assets", "icon.png")))
+            )
+        except Exception:
+            pass
         self.canvas = pygame.Surface((theme.WIDTH, theme.HEIGHT))
         self.clock = pygame.time.Clock()
         self.mouse = (0, 0)

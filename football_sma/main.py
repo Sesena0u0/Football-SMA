@@ -45,6 +45,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--no-auto-reset", action="store_true", help="do not restart after a match")
     parser.add_argument("--no-render-info", action="store_true")
     parser.add_argument("--experiments", action="store_true", help="run the experiment protocol")
+    parser.add_argument("--self-test", action="store_true", help="load teams and run a tiny match headless")
     parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
     parser.add_argument("--episodes", type=int, default=30, help="evaluation episodes per mode")
     parser.add_argument(
@@ -126,8 +127,50 @@ def run_live(args: argparse.Namespace) -> None:
         viewer.close()
 
 
+def run_self_test() -> None:
+    """Frozen-build smoke test: assets, teams, Mesa and one match tick chain."""
+    from .game.lineup import new_lineup
+    from .game.session import MatchSession, MatchSettings
+    from .game.teams import load_teams
+    from .resources import resource_path
+
+    for relative in (
+        ("assets", "icon.png"),
+        ("assets", "apixelkit", "players", "team_blue_tone1_16x16.png"),
+        ("assets", "sounds", "crowd_loop.wav"),
+        ("assets", "fonts", "Silkscreen-Regular.ttf"),
+        ("teams", "bones.json"),
+    ):
+        if not resource_path(*relative).exists():
+            raise FileNotFoundError(resource_path(*relative))
+
+    teams = load_teams()
+    home, away = teams[0], teams[1]
+    session = MatchSession(
+        MatchSettings(
+            home=home,
+            away=away,
+            home_lineup=new_lineup(home, 5, "2-2"),
+            away_lineup=new_lineup(away, 5, "2-2"),
+            players_per_team=5,
+            half_minutes=1,
+            seed=1,
+        )
+    )
+    session.start_kickoff()
+    for _ in range(5):
+        session.model.step()
+    print(
+        f"self-test OK: {len(teams)} teams, "
+        f"{len(session.model.players)} players, tick {session.model.match_tick}"
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    if args.self_test:
+        run_self_test()
+        return
     if args.experiments:
         from .experiments import run_experiments
 

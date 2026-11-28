@@ -16,6 +16,7 @@ import math
 import pygame
 
 from .config import MODE_LABELS
+from .resources import resource_path
 from .sprites import SpriteBank, direction_from_velocity
 
 
@@ -54,6 +55,12 @@ class Viewer:
         pygame.display.set_caption(
             f"Football SMA - {MODE_LABELS.get(cfg.mode, cfg.mode)}"
         )
+        try:
+            pygame.display.set_icon(
+                pygame.image.load(str(resource_path("assets", "icon.png")))
+            )
+        except Exception:
+            pass
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont("consolas", 17)
         self.small = pygame.font.SysFont("consolas", 13)

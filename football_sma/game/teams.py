@@ -9,7 +9,9 @@ from typing import Any
 
 from ..attributes import ATTRIBUTE_DEFAULTS, PlayerAttributes
 
-TEAMS_DIR = Path(__file__).resolve().parents[2] / "teams"
+from ..resources import resource_path
+
+TEAMS_DIR = resource_path("teams")
 
 ROLE_WEIGHTS: dict[str, dict[str, float]] = {
     "GK": {

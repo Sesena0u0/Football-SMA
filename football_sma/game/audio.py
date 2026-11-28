@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pygame
 
-SOUND_DIR = Path(__file__).resolve().parents[2] / "assets" / "sounds"
+from ..resources import resource_path
+
+SOUND_DIR = resource_path("assets", "sounds")
 
 SOUND_FILES = {
     "hover": "ui_hover.wav",
