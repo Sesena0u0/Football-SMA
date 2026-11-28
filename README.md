@@ -1,7 +1,7 @@
 # Football SMA — Manager Mode
 
-[![CI](https://github.com/Sesena0u0/footy/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Sesena0u0/footy/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Sesena0u0/footy?display_name=tag&sort=semver)](https://github.com/Sesena0u0/footy/releases)
+[![CI](https://github.com/Sesena0u0/Football-SMA/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Sesena0u0/Football-SMA/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Sesena0u0/Football-SMA?display_name=tag&sort=semver)](https://github.com/Sesena0u0/Football-SMA/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 <p align="center">
@@ -87,7 +87,7 @@ Builds are produced on every `v*` tag by
 ## Installation from source
 
 ```bash
-git clone https://github.com/sesena0u0/footy.git
+git clone https://github.com/Sesena0u0/Football-SMA.git
 cd footy
 
 python -m venv .venv
