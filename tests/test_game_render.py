@@ -95,9 +95,9 @@ def test_match_renderer_draws_dugouts_and_coaches(session):
     renderer._camera_ready = False
     surface = pygame.Surface((theme.WIDTH, theme.HEIGHT))
     renderer.draw(surface)
-    # Un entraîneur par équipe est préparé pendant le rendu.
+    # One coach per team is prepared during rendering.
     assert {key[0] for key in renderer._coach_cache} == {"Red", "Blue"}
-    # Les panneaux LED ont rendu leurs textes animés.
+    # The LED boards rendered their animated texts.
     assert renderer._ad_text_cache
 
 
@@ -155,7 +155,7 @@ def test_track_curve_stays_outside_pitch_and_ads(session):
 def test_dugouts_stay_inside_the_full_camera(session):
     renderer = MatchRenderer(session)
     cfg = session.model.cfg
-    # La marge basse doit laisser la place au banc et à l'entraîneur.
+    # The bottom margin must leave room for the bench and the coach.
     assert renderer.goal_margin >= cfg.height * 0.10
     renderer.mode = "full"
     renderer._camera_ready = False

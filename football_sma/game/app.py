@@ -1,4 +1,4 @@
-"""Game shell: main menu, team selection, match setup, lineup and match."""
+"""Game shell: main menu, team selection, match setup, line-up and match."""
 
 from __future__ import annotations
 
@@ -493,7 +493,7 @@ class TeamSelectScreen(Screen):
         self.random.draw(surface, self.app.mouse)
 
 
-# ------------------------------------------------------------- match setup
+# ------------------------------------------------------------- match set-up
 class MatchSetupScreen(Screen):
     SIZES = list(range(5, 12))
     HALVES = [2, 3, 4, 5, 6, 8, 10]
@@ -1078,7 +1078,7 @@ class PreMatchScreen(Screen):
         self.kickoff.draw(surface, self.app.mouse)
 
 
-# ----------------------------------------------------------------- match
+#  match
 class MatchScreen(Screen):
     def __init__(self, app: GameApp, session: MatchSession) -> None:
         super().__init__(app)
@@ -1662,7 +1662,7 @@ class CreditsScreen(Screen):
             ("GAME", "Python - Mesa 3.3 - pygame 2.6"),
             ("SIMULATION", "Multi-agent football: reactive, BDI, planning, communication, Q-learning"),
             ("PIXEL ART", "Retro Football Kit - Leckie Pixel Studio (free sample)"),
-            ("SOUND", "Pixabay Content License - UI sounds generated in-house"),
+            ("SOUND", "Pixabay Content License"),
             ("LICENCE", "Assets may be used in games; do not redistribute the asset files."),
         ]
         y = 116

@@ -1,9 +1,9 @@
-"""Planification symbolique (TP3).
+"""Symbolic planning (Practical 3).
 
-- ``ActionSchema`` : action décrite par préconditions et effets (STRIPS minimal).
-- ``bfs_plan`` : recherche en largeur dans l'espace des états.
-- ``PlannedAction`` : action planifiée avec exécutant, cible et date au plus tôt.
-- ``detect_conflicts`` / ``resolve_conflicts`` : coordination multi-agent.
+- ``ActionSchema``: action described by preconditions and effects (minimal STRIPS).
+- ``bfs_plan``: breadth-first search in the state space.
+- ``PlannedAction``: planned action with executor, target and earliest date.
+- ``detect_conflicts`` / ``resolve_conflicts``: multi-agent coordination.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from collections import deque
 from dataclasses import dataclass, replace
 from typing import Callable, FrozenSet, Iterable
 
-# --------------------------------------------------------------- prédicats
+# --------------------------------------------------------------- predicates
 HAS_BALL = "HAS_BALL"
 BALL_DEFENSIVE = "BALL_DEFENSIVE"
 BALL_MIDDLE = "BALL_MIDDLE"
@@ -58,7 +58,7 @@ SHOOT = ActionSchema(
     frozenset(),
 )
 
-# L'ordre compte pour le BFS (départage déterministe).
+# The order matters for the BFS (deterministic tiebreaker).
 ACTIONS: tuple[ActionSchema, ...] = (
     DRIBBLE_FORWARD,
     PASS_FORWARD,
@@ -83,7 +83,7 @@ def bfs_plan(
     actions: Iterable[ActionSchema] = ACTIONS,
     max_depth: int = 8,
 ) -> list[str] | None:
-    """Recherche en largeur. Retourne une liste de noms d'actions ou None."""
+    """Breadth-first search. Returns a list of action names or None."""
     actions = tuple(actions)
     frontier: deque[tuple[FrozenSet[str], list[str]]] = deque([(initial_state, [])])
     visited: set[FrozenSet[str]] = {initial_state}
@@ -104,7 +104,7 @@ def bfs_plan(
     return None
 
 
-# --------------------------------------------------------------- buts (TP3)
+# --------------------------------------------------------------- goals
 GOAL_TESTS: dict[str, Callable[[FrozenSet[str]], bool]] = {
     "SCORE": lambda s: SHOT_CREATED in s,
     "PROGRESS": lambda s: BALL_ADVANCED in s,
@@ -119,7 +119,7 @@ def plan_for_intention(
     prefer_pass: bool = False,
     max_depth: int = 6,
 ) -> list[str]:
-    """Plan symbolique associé à une intention BDI (liste vide = action directe)."""
+    """Symbolic plan associated with a BDI intention (empty list = direct action)."""
     goal_test = GOAL_TESTS.get(intention)
     if goal_test is None:
         return []
@@ -133,7 +133,7 @@ def plan_for_intention(
     return plan or []
 
 
-# ----------------------------------------------------- planification multi-agent
+# ----------------------------------------------------- multi-agent planning
 @dataclass(frozen=True)
 class PlannedAction:
     actor_id: int
@@ -151,7 +151,7 @@ class Conflict:
 
 
 def detect_conflicts(actions: Iterable[PlannedAction]) -> list[Conflict]:
-    """Détecte les conflits temporels, de cible et de zone."""
+    """Detects time, target and area conflicts."""
     actions = list(actions)
     conflicts: list[Conflict] = []
     for i, first in enumerate(actions):
@@ -179,10 +179,10 @@ def resolve_conflicts(
     actions: Iterable[PlannedAction],
     shift: int = 1,
 ) -> list[PlannedAction]:
-    """Résout les conflits en décalant l'action la plus tardive.
-
-    Version pédagogique : on ordonnance au lieu de réallouer.  L'appelant peut
-    ensuite décider de réallouer une tâche si le décalage est trop important.
+    """    Resolves conflicts by postponing the latest action.
+    
+        Learning version: We schedule instead of reallocating.  The caller can
+        then decide to reallocate a task if the delay is too long.
     """
     ordered = sorted(actions, key=lambda a: (a.earliest_tick, a.actor_id, a.name))
     resolved: list[PlannedAction] = []

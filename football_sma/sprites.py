@@ -1,14 +1,10 @@
-"""Habillage pixel art du rendu (assets ``apixelkit``).
-
-Le terrain reste dessiné par :mod:`football_sma.viewer`.  Ce module ne gère que
-les sprites des joueurs, du gardien et du ballon.
-
-Les feuilles sont fournies avec des métadonnées JSON (taille de frame et lignes
-d'animations).  Le fond du pack ``ol0`` (20, 26, 28) est retiré par flood-fill
-depuis les bords afin de ne pas percer les zones sombres internes du sprite.
-
-Si le pack est absent ou illisible, ``SpriteBank.available`` vaut ``False`` et
-le viewer conserve ses formes vectorielles de secours.
+"""Pixel art styling of the rendering ("apixelkit" assets). The pitch is still drawn by
+:mod:`football_sma.viewer`. This module only manages the sprites of the players, the
+goalkeeper and the ball. The sheets are provided with JSON metadata (frame size and
+rows) d'animations). The background of the 'ol0' pack (20, 26, 28) is removed by flood
+fill from the edges so as not to pierce the inner dark areas of the sprite. If the pack
+is missing or unreadable, ``SpriteBank.available`` is ``False`` and The viewer retains
+its backup vector shapes.
 """
 
 from __future__ import annotations
@@ -22,13 +18,13 @@ import pygame
 ASSET_DIR = Path(__file__).resolve().parent.parent / "assets" / "apixelkit"
 BACKGROUND = (20, 26, 28)
 
-# Palette du pack : maillot bleu -> maillot rouge.
+# Pack colour scheme: blue shirt -> red shirt.
 KIT_RED = {
     (22, 52, 110): (122, 20, 38),
     (47, 98, 196): (196, 40, 58),
     (106, 162, 240): (240, 90, 90),
 }
-# Maillot du gardien jaune -> version bleue pour l'équipe Blue.
+# Yellow goalkeeper jersey -> blue version for the Blue team.
 KEEPER_BLUE = {
     (138, 106, 16): (22, 52, 110),
     (224, 184, 28): (47, 98, 196),
@@ -97,7 +93,7 @@ KEEPER_ROWS = {
 def direction_from_velocity(
     vx: float, vy: float, fallback: str = "down"
 ) -> str:
-    """Direction cardinale dominante d'un vecteur vitesse."""
+    """Dominant cardinal direction of a velocity vector."""
     if abs(vx) < 1e-6 and abs(vy) < 1e-6:
         return fallback
     if abs(vx) >= abs(vy):
@@ -106,7 +102,7 @@ def direction_from_velocity(
 
 
 def _clear_background(surface: pygame.Surface) -> None:
-    """Rend transparent le fond extérieur, sans percer l'intérieur du sprite."""
+    """Makes the outer background transparent without piercing the inside of the sprite."""
     width, height = surface.get_size()
     queue: deque[tuple[int, int]] = deque()
     seen: set[tuple[int, int]] = set()
@@ -136,7 +132,7 @@ def _clear_background(surface: pygame.Surface) -> None:
 
 
 def _recolour(surface: pygame.Surface, mapping: dict[tuple[int, int, int], tuple[int, int, int]]) -> pygame.Surface:
-    """Échange des couleurs exactes de la palette (préserve l'ombrage)."""
+    """Swaps the exact colours in the palette (preserves shading)."""
     out = surface.copy()
     width, height = out.get_size()
     for x in range(width):
@@ -190,7 +186,7 @@ class _Sheet:
 
 
 class SpriteBank:
-    """Charge et met en cache les frames du pack pixel art."""
+    """Loads and caches the frames of the pixel art pack."""
 
     def __init__(
         self,
@@ -211,7 +207,7 @@ class SpriteBank:
             self.badge_blue = self._load_badge()
             self.dugout_image = self._load_dugout()
             self.available = True
-        except Exception as exc:  # pragma: no cover - dépend du système
+        except Exception as exc:  # pragma: no cover - depends on the system
             self.error = str(exc)
             self.sheets = {}
             self.ball_frames = []
@@ -268,7 +264,7 @@ class SpriteBank:
         return badge
 
     def _load_dugout(self) -> pygame.Surface | None:
-        """Banc de touche pixel art (PNG transparent, 96 x 40)."""
+        """Pixel art bench (transparent PNG, 96 x 40)."""
         path = self.asset_dir / "pitch" / "dugout.png"
         if not path.exists():
             return None

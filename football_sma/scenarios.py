@@ -1,12 +1,12 @@
-"""Scénarios expérimentaux guidés A → D du sujet.
+"""Guided experimental scenarios A-D.
 
-Exécution :
+Execution:
 
     python -m football_sma.scenarios
 
-Chaque scénario produit un petit rapport lisible et, pour A/B/C, des assertions
-qui vérifient le mécanisme visé. Le scénario D compare deux fonctions de
-récompense sur quelques épisodes d'entraînement.
+Each scenario produces a short, readable report and, for A/B/C, assertions
+that verify the intended mechanism. Scenario D compares two reward functions
+over a few training episodes.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ def _blue_def(model: SoccerModel):
 
 # ------------------------------------------------------------------ A
 def scenario_a(q_path: str | None = None) -> dict[str, Any]:
-    """Pression sur le porteur : règle, couche réactive, décision apprise."""
+    """Pressure on the carrier: rule, reactive layer, learned decision."""
     cfg = SimConfig(mode="hybrid", seed=21, max_ticks=200, collect_data=False, learn=False)
     model = SoccerModel(cfg)
     if q_path and Path(q_path).exists():
@@ -63,14 +63,14 @@ def scenario_a(q_path: str | None = None) -> dict[str, Any]:
     }
     assert result["pressure"] == "HIGH"
     assert "KEEP_POSSESSION" in desires
-    print("Scénario A — pression sur le porteur")
+    print("Scenario A - pressure on the ball carrier")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return result
 
 
 # ------------------------------------------------------------------ B
 def scenario_b() -> dict[str, Any]:
-    """Information contradictoire : perception vs message ancien."""
+    """Contradictory information: perception vs stale message."""
     base = BeliefBase()
     base.revise("ball_position", (40, 20), "perception", 10, 1.0)
     before = base.get("ball_position")
@@ -86,14 +86,14 @@ def scenario_b() -> dict[str, Any]:
     }
     assert after_old_message == (40, 20)
     assert after_confident_message == (35, 20)
-    print("Scénario B — information contradictoire")
+    print("Scenario B - contradictory information")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return result
 
 
 # ------------------------------------------------------------------ C
 def scenario_c() -> dict[str, Any]:
-    """Plan devenu impossible : la cible est marquée avant la passe."""
+    """Plan no longer possible: the target is marked before the pass."""
     cfg = SimConfig(mode="hybrid", seed=22, max_ticks=200, collect_data=False, learn=False)
     model = SoccerModel(cfg)
     carrier = _red_mid(model)
@@ -105,7 +105,7 @@ def scenario_c() -> dict[str, Any]:
     carrier.plan_computed_for = "SCORE"
     carrier.pass_confirmed_by = mate.unique_id
 
-    # L'adversaire ferme la ligne : le coéquipier est marqué.
+    # The opponent closes down the line: the teammate is marked.
     model.space.move_agent(defender, (mate.pos[0] + 12.0, mate.pos[1]))
     mate.beliefs.revise("pressure", "HIGH", "perception", model.match_tick, 1.0)
     carrier.inbox.append(
@@ -114,7 +114,7 @@ def scenario_c() -> dict[str, Any]:
     carrier.process_messages()
     invalidated = carrier.current_plan == []
 
-    # Replanification : un autre coéquipier ou une progression en dribble.
+    # Re-planning: Another teammate or a dribbling run.
     new_plan = carrier.plan_for("SCORE")
     result = {
         "plan_invalidated": invalidated,
@@ -124,7 +124,7 @@ def scenario_c() -> dict[str, Any]:
     }
     assert invalidated
     assert carrier.intention == "SCORE"
-    print("Scénario C — plan devenu impossible")
+    print("Scenario C - plan no longer possible")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return result
 
@@ -170,7 +170,7 @@ def _train_with_rewards(
 
 
 def scenario_d(episodes: int = 6, max_ticks: int = 800) -> dict[str, Any]:
-    """Mauvais raccourci : récompenser la passe sans récompenser la progression."""
+    """Bad shortcut: rewarding the pass without rewarding progress."""
     base_rewards = SimConfig().rewards
 
     bad_rewards = dict(base_rewards)
@@ -192,14 +192,14 @@ def scenario_d(episodes: int = 6, max_ticks: int = 800) -> dict[str, Any]:
     bad = _train_with_rewards(bad_rewards, episodes, max_ticks, seed=41)
     good = _train_with_rewards(good_rewards, episodes, max_ticks, seed=41)
     result = {"bad_reward": bad, "good_reward": good}
-    print("Scénario D — apprentissage d'un mauvais raccourci")
+    print("Scenario D - learning a bad shortcut")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return result
 
 
 # ------------------------------------------------------------------ CLI
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Scénarios guidés A → D")
+    parser = argparse.ArgumentParser(description="Guided scenarios A-D")
     parser.add_argument("--q", default="results/q_hybrid.json")
     parser.add_argument("--episodes-d", type=int, default=6)
     parser.add_argument("--max-ticks", type=int, default=800)
@@ -216,27 +216,27 @@ def main(argv: list[str] | None = None) -> None:
     path = Path(args.out)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# Scénarios expérimentaux guidés",
+        "# Guided experimental scenarios",
         "",
-        "## A — Pression sur le porteur",
+        "## A - Pressure on the ball carrier",
         "",
         "```json",
         json.dumps(results["A"], ensure_ascii=False, indent=2),
         "```",
         "",
-        "## B — Information contradictoire",
+        "## B - Contradictory information",
         "",
         "```json",
         json.dumps(results["B"], ensure_ascii=False, indent=2),
         "```",
         "",
-        "## C — Plan devenu impossible",
+        "## C - Plan no longer possible",
         "",
         "```json",
         json.dumps(results["C"], ensure_ascii=False, indent=2),
         "```",
         "",
-        "## D — Mauvais raccourci",
+        "## D - Bad shortcut",
         "",
         "```json",
         json.dumps(results["D"], ensure_ascii=False, indent=2),
@@ -244,7 +244,7 @@ def main(argv: list[str] | None = None) -> None:
         "",
     ]
     path.write_text("\n".join(lines), encoding="utf-8")
-    print(f"\nRapport écrit : {path}")
+    print(f"\nReport written : {path}")
 
 
 if __name__ == "__main__":  # pragma: no cover

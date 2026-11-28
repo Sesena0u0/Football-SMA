@@ -1,7 +1,7 @@
-"""Messages inter-agents (TP4).
+"""Inter-agent messages.
 
-Les messages sont déposés dans un bus et livrés au tick suivant : cela évite que
-l'ordre d'appel des agents (mélangé à chaque tick) ne change le résultat.
+The messages are placed in a bus and delivered at the next tick: this prevents
+the order in which the agents are called (mixed at each tick) from changing the result.
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ class Message:
 
 
 class MessageBus:
-    """Boîte aux lettres différée (livraison au tick suivant)."""
+    """Deferred mailbox (delivery at the next tick)."""
 
     def __init__(self) -> None:
         self.pending: list[Message] = []
@@ -48,7 +48,7 @@ class MessageBus:
         self.sent += 1
 
     def deliver(self, players: list["PlayerAgent"]) -> int:
-        """Distribue les messages en attente. Retourne le nombre de livraisons."""
+        """Distributes pending messages. Returns the number of deliveries."""
         if not self.pending:
             return 0
         by_id = {player.unique_id: player for player in players}

@@ -221,7 +221,7 @@ def bar(
 
 
 def _build_background(size: tuple[int, int]) -> pygame.Surface:
-    """A pixel stadium backdrop shared by every out-of-match screen."""
+    """A pixel stadium backdrop shared by every screen outside of matches."""
     width, height = size
     surface = pygame.Surface(size)
     horizon = int(height * 0.54)

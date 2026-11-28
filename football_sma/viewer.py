@@ -1,12 +1,12 @@
-"""Rendu pygame — observateur externe du modèle.
+"""Pygame rendering - external observer of the model.
 
-Deux caméras :
+Two cameras:
 
-- ``follow`` : caméra fluide qui suit le ballon (comme un jeu de foot) ;
-- ``full`` : terrain entier adapté à l'écran.
+- ``follow``: smooth camera that follows the ball (like a football game);
+- ``full``: entire pitch fitted to the screen.
 
-``C`` bascule entre les deux, ``+``/``-`` règlent le zoom de la caméra qui suit.
-Aucune logique de jeu ici.
+``C`` switches between the two, ``+``/``-`` adjust the zoom of the following camera.
+No game logic here.
 """
 
 from __future__ import annotations
@@ -35,8 +35,8 @@ class Viewer:
         self.goal_margin = max(
             12.0, cfg.goal_depth + 8.0, cfg.width * 0.015, cfg.height * 0.015
         )
-        # Fenêtre intérieure aux bords de l'écran, au bon ratio, avec une marge
-        # pour voir les buts même en vue « terrain complet ».
+        # Inner window at the edges of the screen, with the correct aspect ratio and a margin
+        # to see the goals even in the 'full pitch' view.
         fit = min(
             max_w / (cfg.width + 2.0 * self.goal_margin),
             max_h / (cfg.height + 2.0 * self.goal_margin),
@@ -52,7 +52,7 @@ class Viewer:
             (self.view_w, self.view_h + self.hud_height)
         )
         pygame.display.set_caption(
-            f"Football multi-agent — {MODE_LABELS.get(cfg.mode, cfg.mode)}"
+            f"Football SMA - {MODE_LABELS.get(cfg.mode, cfg.mode)}"
         )
         self.clock = pygame.time.Clock()
         self.font = pygame.font.SysFont("consolas", 17)
@@ -71,8 +71,8 @@ class Viewer:
         self.cam_y = 0.0
         self._camera_ready = False
 
-        # Habillage pixel art : joueurs, gardien et ballon uniquement.
-        # Le terrain reste dessiné à la main plus bas dans ``draw``.
+        # Pixel art design: players, goalkeeper and ball only.
+        # The pitch is still drawn by hand further down in 'draw'.
         self.sprites = SpriteBank()
         self.facing: dict[int, str] = {}
         self._shadow_cache: dict[tuple[int, int], pygame.Surface] = {}
@@ -104,7 +104,7 @@ class Viewer:
                     self.zoom = max(0.55, self.zoom / 1.12)
         return self.running
 
-    # ------------------------------------------------------------- caméra
+    # Webcam
     def _clamp_camera(self, value: float, world_size: float, view_size: float) -> float:
         margin = self.goal_margin
         low = -margin
@@ -123,11 +123,11 @@ class Viewer:
             target_x = (cfg.width - world_w) / 2.0
             target_y = (cfg.height - world_h) / 2.0
         else:
-            # On zoome un peu plus que le terrain complet.
+            # We zoom in a little more than the full pitch.
             self.scale = self.full_scale * 1.45 * self.zoom
             world_w = self.view_w / self.scale
             world_h = self.view_h / self.scale
-            # Léger regard vers l'avant du ballon.
+            # Slightly looking towards the front of the ball.
             look_x = ball.velocity[0] * 7.0
             look_y = ball.velocity[1] * 7.0
             target_x = ball.pos[0] + look_x - world_w / 2.0
@@ -140,7 +140,7 @@ class Viewer:
             self.cam_x, self.cam_y = target_x, target_y
             self._camera_ready = True
         else:
-            # Lerp fluide : la caméra rejoint sa cible sans sauter.
+            # Smooth Lerp: The camera moves to its target without jumping.
             self.cam_x += (target_x - self.cam_x) * 0.10
             self.cam_y += (target_y - self.cam_y) * 0.10
 
@@ -168,7 +168,7 @@ class Viewer:
     def _net_deform(
         self, x: float, y: float, side: int
     ) -> tuple[float, float]:
-        """Déforme la toile autour du ballon (physique visuelle du filet)."""
+        """Deforms the net around the ball (visual physics of the net)."""
         model = self.model
         impulse = getattr(model, "net_impulse", 0.0)
         goal_side = getattr(model, "goal_side", None)
@@ -212,7 +212,7 @@ class Viewer:
         return self._p((wx, wy))
 
     def _draw_goal(self, cfg, side: int) -> None:
-        """Dessine un but avec un filet en mailles qui se déforme."""
+        """Draw a goal with a mesh net that deforms."""
         depth = cfg.goal_depth
         top, bottom = cfg.goal_top, cfg.goal_bottom
         front_x = 0.0 if side < 0 else cfg.width
@@ -221,7 +221,7 @@ class Viewer:
         frame_color = (248, 248, 248)
         line_w = max(1, int(1.4 * self.scale))
 
-        # Mailles : lignes de profondeur puis lignes de largeur.
+        # Meshes: depth lines then width lines.
         steps_depth = 7
         steps_width = 12
         for i in range(steps_depth + 1):
@@ -245,7 +245,7 @@ class Viewer:
                 1,
             )
 
-        # Cadre : poteaux, barre et fond.
+        # Frame: posts, bar and back.
         pygame.draw.line(
             self.screen,
             frame_color,
@@ -281,7 +281,7 @@ class Viewer:
         cfg = model.cfg
         self.screen.fill((16, 24, 20))
 
-        # Terrain.
+        # Ground.
         field_rect = self._world_rect(0.0, 0.0, cfg.width, cfg.height)
         pygame.draw.rect(self.screen, (34, 139, 34), field_rect)
 
@@ -307,11 +307,11 @@ class Viewer:
             self.screen, white, self._p((center_x, center_y)), max(2, self._r(4.0))
         )
 
-        # Buts : filet dynamique (le ballon y est retenu et déforme la toile).
+        # Goals: Dynamic net (the ball is held in it and deforms the mesh).
         self._draw_goal(cfg, -1)
         self._draw_goal(cfg, 1)
 
-        # Surfaces de réparation (proportionnelles au terrain).
+        # Repair areas (proportional to the land).
         box_w = cfg.width * 0.17
         box_h = cfg.height * 0.44
         pygame.draw.rect(
@@ -329,10 +329,10 @@ class Viewer:
             line_w,
         )
 
-        # Joueurs et ballon triés par profondeur. On utilise la ligne des pieds
-        # réellement dessinée, pas le centre du cercle : les sprites 16×16 ont
-        # une marge transparente en bas. Le ballon est comparé par son bas de
-        # sprite, sinon il reste artificiellement derrière les jambes.
+        # Players and ball sorted by depth. We use the line of the feet
+        # actually drawn, not the centre of the circle: 16x16 sprites have
+        # a transparent margin at the bottom. The balloon is compared by its bottom
+        # sprite, otherwise it artificially remains behind the legs.
         entities: list[tuple[float, int, object | None]] = [
             (player.pos[1] + player.radius * 0.4, 1, player)
             for player in model.players
@@ -350,7 +350,7 @@ class Viewer:
 
     # ------------------------------------------------------------ sprites
     def _goal_team(self) -> str | None:
-        """Équipe qui vient de marquer (pour l'animation de célébration)."""
+        """Team that has just scored (for the celebration animation)."""
         events = self.model.goal_events
         if not events:
             return None
@@ -379,7 +379,7 @@ class Viewer:
         speed: float,
         celebrate: bool,
     ) -> tuple[str, str, int, int]:
-        """Retourne (pose, direction, index de frame, rotation)."""
+        """Flip (pose, direction, frame index, rotation)."""
         tick = self.model.match_tick
 
         if celebrate:
@@ -436,7 +436,7 @@ class Viewer:
             kind, player.team, pose, direction, index, size, angle
         )
 
-        # Ombre commune au sprite et au repli vectoriel.
+        # Shadow common to the sprite and the vector fold.
         self.screen.blit(
             self._shadow(max(6, int(size * 0.62)), max(3, int(size * 0.20))),
             (x - max(6, int(size * 0.62)) // 2, y + int(size * 0.08)),
@@ -461,7 +461,7 @@ class Viewer:
             self.screen.blit(self.small.render(label, True, (255, 255, 255)), (x - 12, top))
 
     def _draw_player_fallback(self, player, x: int, y: int) -> None:
-        """Ancien rendu vectoriel, conservé si le pack est absent."""
+        """Legacy vector rendering, retained if the pack is missing."""
         radius = max(3, self._r(player.radius))
         if player.team == "Red":
             color = (235, 70, 70)
@@ -515,8 +515,8 @@ class Viewer:
     def _draw_hud(self) -> None:
         model = self.model
         cfg = model.cfg
-        # Barre opaque : évite qu'un sprite proche du bord haut du terrain
-        # déborde dans le HUD. Le terrain lui-même n'est pas modifié.
+        # Opaque bar: prevents a sprite near the top edge of the field
+        # overlaps into the HUD. The pitch itself is not modified.
         pygame.draw.rect(
             self.screen, (16, 24, 20), pygame.Rect(0, 0, self.view_w, self.hud_height)
         )
@@ -531,15 +531,15 @@ class Viewer:
 
         owner = model.ball.owner
         possession = (
-            f"ballon: {owner.team} {owner.role}"
+            f"ball: {owner.team} {owner.role}"
             if owner is not None
-            else "ballon libre"
+            else "loose ball"
         )
         self.screen.blit(self.font.render(possession, True, (200, 220, 200)), (250, 32))
 
         cam = f"CAM {self.view_mode}  zoom {self.zoom:.2f}"
         self.screen.blit(self.small.render(cam, True, (180, 220, 255)), (12, 54))
-        help_text = "C caméra · +/- zoom · ESPACE pause · N pas · R reset · I infos"
+        help_text = "C camera | +/- zoom | SPACE pause | N step | R reset | I info"
         self.screen.blit(self.small.render(help_text, True, (180, 180, 180)), (250, 54))
 
         if self.show_info and owner is not None:

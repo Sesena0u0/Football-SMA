@@ -44,7 +44,7 @@ def test_progress_plan_is_short():
 
 
 def test_invalid_constraint_blocks_pass():
-    # Le coéquipier n'est plus libre : PASS_FORWARD n'est plus applicable.
+    # The teammate is no longer free: PASS_FORWARD is no longer applicable.
     state = frozenset({HAS_BALL, BALL_MIDDLE})
     assert not applicable(PASS_FORWARD, state)
 

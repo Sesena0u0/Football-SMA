@@ -1,14 +1,10 @@
-"""Intelligence du gardien : position, sortie, prise à la main, plongeon.
-
-Le gardien possède un petit état interne :
-
-- ``READY`` : debout, il se replace ;
-- ``DIVE`` : il plonge, sa zone de couverture devient un rectangle plus long ;
-- ``GET_UP`` : il se relève, il ne peut plus bouger pendant quelques ticks ;
-- ``HOLD`` : il a le ballon à la main et prépare la relance.
-
-La décision dépend de la trajectoire du ballon, de sa distance, des attributs
-``reflexes``, ``handling``, ``diving`` et ``gk_positioning``.
+"""Goalkeeper intelligence: positioning, coming off their line, catching, diving. The
+guardian has a small internal state: - 'READY': standing up, he moves back into
+position; - 'DIVE': It dives, and its coverage area becomes a longer rectangle; -
+``GET_UP``: They get up, but can't move for a few ticks; - 'HOLD': He has the ball in
+his hand and is preparing to restart play. The decision depends on the trajectory of the
+ball, its distance, and its attributes ``reflexes``, ``handling``, ``diving`` and
+``gk_positioning``.
 """
 
 from __future__ import annotations
@@ -32,7 +28,7 @@ def own_goal(agent: "PlayerAgent") -> tuple[float, float]:
 
 
 def predicted_crossing(agent: "PlayerAgent") -> tuple[float, float, float] | None:
-    """Point et temps d'arrivée estimés sur la ligne de but."""
+    """Estimated point and time of arrival at the goal line."""
     ball = agent.model.ball
     goal_x = own_goal(agent)[0]
     vx, vy = ball.velocity
@@ -46,7 +42,7 @@ def predicted_crossing(agent: "PlayerAgent") -> tuple[float, float, float] | Non
 
 
 def _projected_threat(agent: "PlayerAgent", ticks: float = 4.0) -> tuple[float, float]:
-    """Point d'attaque anticipé : ballon ou porteur dans quelques ticks."""
+    """Anticipated point of attack: ball or ball carrier in a few ticks."""
     model = agent.model
     ball = model.ball
     cfg = model.cfg
@@ -67,20 +63,20 @@ def _projected_threat(agent: "PlayerAgent", ticks: float = 4.0) -> tuple[float, 
 
 
 def goal_position(agent: "PlayerAgent") -> tuple[float, float]:
-    """Placement en arc : couvre l'angle, sans suivre bêtement le y du ballon."""
+    """Arc positioning: Covers the angle, without blindly following the ball's y-axis."""
     cfg = agent.model.cfg
     goal_x = cfg.own_goal_x(agent.team)
     center_y = cfg.height / 2.0
     threat = _projected_threat(agent)
     distance = math.hypot(threat[0] - goal_x, threat[1] - center_y)
 
-    # Plus le danger est loin, plus le gardien sort un peu (sweeper), mais
-    # jamais très loin de sa ligne. Le déplacement décrit donc un arc.
+    # The further away the danger is, the more the goalkeeper comes out a bit (sweeper), but
+    # never very far from his line. The movement therefore describes an arc.
     depth = _clamp(distance * 0.11, 8.0, 38.0)
     x = goal_x + agent.attack_sign * depth
 
-    # Le gardien se place sur la bissectrice de l'angle ballon-but : il se
-    # décale vers le ballon, mais beaucoup moins que le y brut du ballon.
+    # The goalkeeper positions themselves on the bisector of the ball-goal angle: they
+    # shifts towards the balloon, but much less than the raw y of the balloon.
     shift = 0.0
     if distance > 1.0:
         shift = (depth / distance) * 1.15
@@ -133,8 +129,8 @@ def decide(agent: "PlayerAgent") -> Action:
     if agent.gk_state == "GET_UP":
         return Action("GK_GET_UP")
 
-    # Pendant le plongeon, la direction est verrouillée : on ne peut pas
-    # changer de trajectoire en l'air.
+    # During the dive, the steering is locked: it is not possible to
+    # change course in mid-air.
     if agent.gk_state == "DIVE":
         if not ball.is_shot and agent.gk_timer <= 0:
             return Action("GK_GET_UP")
@@ -155,11 +151,11 @@ def decide(agent: "PlayerAgent") -> Action:
     if agent.gk_state == "DIVE" and not ball.is_shot:
         return Action("GK_GET_UP")
 
-    # Un tir arrive : plonger si la trajectoire est atteignable.
+    # A shot is fired: dive if the trajectory is within range.
     distance_ball = math.hypot(ball.pos[0] - agent.pos[0], ball.pos[1] - agent.pos[1])
     opponent_owner = ball.owner is not None and ball.owner.team != agent.team
 
-    # 1-contre-1 dans la surface : le gardien peut sortir pour fermer l'angle.
+    # 1-on-1 in the box: The goalkeeper can come out to narrow the angle.
     if (
         opponent_owner
         and in_own_box(agent, ball.pos)
@@ -178,8 +174,8 @@ def decide(agent: "PlayerAgent") -> Action:
                     "GK_DIVE",
                     target_pos=(agent.model.cfg.own_goal_x(agent.team), target_y),
                 )
-    # Ballon libre dans la surface ou qui revient vers le but : le gardien
-    # doit sortir pour le capter, pas reculer.
+    # Loose ball in the penalty area or coming back towards the goal: the goalkeeper
+    # must come out to catch it, not back off.
     if ball.owner is None:
         in_box = in_own_box(agent, ball.pos)
         goalward = ball.velocity[0] * (-agent.attack_sign) > 0.0
@@ -218,7 +214,7 @@ def execute(agent: "PlayerAgent", action: Action) -> None:
     elif action.name == "GK_RUSH":
         target = (ball.pos[0], ball.pos[1])
         agent._move_toward(target)
-        # Le gardien n'utilise les mains que dans sa surface ; sinon, blocage.
+        # The goalkeeper only uses their hands in their area; otherwise, it's a block.
         if (
             math.hypot(ball.pos[0] - agent.pos[0], ball.pos[1] - agent.pos[1]) <= 28.0
             and (ball.owner is None or ball.owner.team != agent.team)
@@ -251,8 +247,8 @@ def execute(agent: "PlayerAgent", action: Action) -> None:
             )
         else:
             target = agent.gk_dive_target or target
-        # Un plongeon est nettement plus rapide qu'une marche, mais la
-        # trajectoire ne change plus après l'impulsion.
+        # A dive is much faster than a walk, but the
+        # trajectory no longer changes after the impulse.
         dx = target[0] - agent.pos[0]
         dy = target[1] - agent.pos[1]
         distance = math.hypot(dx, dy) or 1.0
@@ -280,7 +276,7 @@ def execute(agent: "PlayerAgent", action: Action) -> None:
                 target_point=None,
             )
         else:
-            # Dégagement long vers le joueur le plus avancé.
+            # Long clearance to the furthest forward player.
             target = max(
                 (p for p in model.team_players[agent.team] if p is not agent),
                 key=lambda p: p.progress,
@@ -293,5 +289,5 @@ def execute(agent: "PlayerAgent", action: Action) -> None:
         agent.gk_distribute_cooldown = 18
         agent.gk_distribute_cooldown = 12
     elif action.name == "GK_GET_UP":
-        # Le décompte est déjà géré par decide() pour ce tick.
+        # The count is already being managed by decide() for this tick.
         return

@@ -1,7 +1,7 @@
-"""Q-learning tabulaire (TP5).
+"""Tabular Q-learning (Practical 5).
 
-La fonction Q est un dictionnaire creux ``(état, action) -> valeur``.  L'état
-est un tuple discret produit par ``PlayerAgent.rl_state``.
+The Q function is a sparse dictionary ``(state, action) -> value``.  The state
+is a discrete tuple produced by 'PlayerAgent.rl_state'.
 """
 
 from __future__ import annotations
@@ -31,14 +31,14 @@ class QLearner:
 
     # ---------------------------------------------------------------- choix
     def choose(self, state: Any, rng: random.Random | None = None) -> str:
-        """Politique ε-gloutonne. ``rng`` assure la reproductibilité."""
+        """Epsilon-greedy policy. 'rng' ensures reproducibility."""
         rng = rng or random
         if rng.random() < self.epsilon:
             return self.actions[rng.randrange(len(self.actions))]
         return self.greedy(state)
 
     def greedy(self, state: Any) -> str:
-        # ``max`` conserve le premier maximum : ordre d'actions déterministe.
+        # `max` keeps the first maximum: deterministic order of actions.
         return max(self.actions, key=lambda action: self.q[(state, action)])
 
     def choose_from(
@@ -47,7 +47,7 @@ class QLearner:
         candidates: list[str],
         rng: random.Random | None = None,
     ) -> str:
-        """ε-glouton restreint aux actions réellement disponibles U(x)."""
+        """Epsilon-greedy restricted to actually available actions U(x)."""
         candidates = [action for action in candidates if action in self.actions]
         if not candidates:
             candidates = list(self.actions)
@@ -79,7 +79,7 @@ class QLearner:
         self.updates += 1
         return self.q[(state, action)]
 
-    # ------------------------------------------------------------- ε et I/O
+    # --------------------------------------------------------- epsilon and I/O
     def set_epsilon(self, epsilon: float) -> None:
         self.epsilon = max(0.0, min(1.0, float(epsilon)))
 
@@ -94,7 +94,7 @@ class QLearner:
         self.q.update(q)
 
     def action_counts(self) -> dict[str, int]:
-        """Nombre d'entrées Q par action (utile pour les métriques)."""
+        """Number of Q entries per action (useful for metrics)."""
         counts = {action: 0 for action in self.actions}
         for (_state, action), value in self.q.items():
             if value != 0.0 and action in counts:

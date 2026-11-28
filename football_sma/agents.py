@@ -1,12 +1,12 @@
-"""Joueur — orchestrateur des capacités TP0 → TP6.
+"""Player - orchestrator of the agent capabilities.
 
-Le joueur ne décide pas « en vrac » : ``step`` enchaîne explicitement les
-modules, dans l'ordre d'arbitrage du sujet :
+The player does not make decisions "at random": 'step' explicitly links the
+modules in arbitration order:
 
-    perception → révision → messages → urgence réactive → BDI → planification
-    → choix (règles ou Q) → exécution → trace
+    perception -> review -> messages -> reactive urgency -> BDI -> planning
+    -> choice (rules or Q) -> execution -> trace
 
-C'est ce qui rend l'architecture observable et explicable.
+This is what makes the architecture observable and explainable.
 """
 
 from __future__ import annotations
@@ -118,7 +118,7 @@ class PlayerAgent(mesa.Agent):
         self.recent_pass_targets: list[int] = []
         self.recent_pass_types: list[str] = []
 
-        # --- Explicabilité ----------------------------------------------
+        # Explainability
         self.state = "CHASE"
         self.last_rule: str | None = None
         self.last_action: Action | None = None
@@ -139,7 +139,7 @@ class PlayerAgent(mesa.Agent):
                 epsilon=cfg.epsilon if cfg.learn else 0.0,
             )
 
-        # --- Déplacement ------------------------------------------------
+        # Travel
         self.prev_pos = home_pos
         self.move_target = home_pos
         self.velocity = (0.0, 0.0)
@@ -161,14 +161,14 @@ class PlayerAgent(mesa.Agent):
         self.control_cooldown = 0
         self.feint_ticks = 0
 
-        # Petit flottement autour du poste : évite l'effet « robot ».
+        # Slight movement around the home position: avoids the "robot" effect.
         self.roam_offset = (0.0, 0.0)
         self.roam_target = (0.0, 0.0)
         self.roam_radius = {"GK": 0.0, "DEF": 16.0, "MID": 24.0, "FWD": 32.0}.get(
             role, 18.0
         )
 
-        # Cache tactique : recalculé une fois par tick et par joueur.
+        # Tactical cache: recalculated once per tick and per player.
         self._tactical_tick = -1
         self._shot_cache = None
         self._pass_cache = None
@@ -179,7 +179,7 @@ class PlayerAgent(mesa.Agent):
         self._pressing_cache = False
         self._role_pos_cache = None
 
-    # ================================================================ état
+    # Etat
     @property
     def has_ball(self) -> bool:
         return self.model.ball.owner is self
@@ -200,7 +200,7 @@ class PlayerAgent(mesa.Agent):
 
     @property
     def progress(self) -> float:
-        """0 = son propre but, 1 = le but adverse."""
+        """0 = own goal, 1 = opponent's goal."""
         cfg = self.model.cfg
         own = cfg.own_goal_x(self.team)
         opp = cfg.opponent_goal_x(self.team)
@@ -237,12 +237,12 @@ class PlayerAgent(mesa.Agent):
         )
 
     def is_chaser(self) -> bool:
-        """Ce joueur est-il autorisé à chasser le ballon libre ?"""
+        """Is this player allowed to chase the loose ball?"""
         self._ensure_team_cache()
         return self._chaser_cache
 
     def is_pressing(self) -> bool:
-        """Ce joueur est-il le pressing player de son équipe ?"""
+        """Is this player the pressing player in his team?"""
         self._ensure_team_cache()
         return self._pressing_cache
 
@@ -301,7 +301,7 @@ class PlayerAgent(mesa.Agent):
         return base
 
     def update_roam(self) -> None:
-        """Petit déplacement erratique dans la zone, pour éviter l'effet robot."""
+        """Small erratic movement in the area, to avoid the robot effect."""
         if self.role == "GK" or self.roam_radius <= 0:
             return
         if self.model.prng.random() < 0.035:
@@ -318,7 +318,7 @@ class PlayerAgent(mesa.Agent):
 
     # ========================================================== perception
     def best_mate(self):
-        """Meilleure cible de passe (ou None), évaluée tactiquement."""
+        """Best passing target (or None), assessed tactically."""
         option = tactics.best_pass_option(self.model, self)
         if option is not None:
             return option.receiver
@@ -328,7 +328,7 @@ class PlayerAgent(mesa.Agent):
         option = tactics.best_pass_option(self.model, self)
         return option is not None and option.receiver_open > 38.0
 
-    # ------------------------------------------------------ évaluation tactique
+    # ------------------------------------------------------ tactical assessment
     def _ensure_tactical_cache(self) -> None:
         if self._tactical_tick != self.model.match_tick:
             self._tactical_tick = self.model.match_tick
@@ -395,7 +395,7 @@ class PlayerAgent(mesa.Agent):
         )
 
     def must_shoot(self) -> bool:
-        """Occasion nette : le porteur ne doit pas la refuser."""
+        """Clear opportunity: The bearer must not refuse it."""
         if not self.has_ball:
             return False
         shot = self.shot_quality()
@@ -424,8 +424,8 @@ class PlayerAgent(mesa.Agent):
         gk_off_line = gk_depth > max(48.0, cfg.width * 0.07)
         urgency = float(getattr(self.model, "attack_urgency", 0.0))
 
-        # Un tir de loin n'est accepté que si la distance reste raisonnable.
-        # L'urgence peut baisser le seuil de qualité, pas supprimer la limite.
+        # A long-range shot is only accepted if the distance remains reasonable.
+        # Urgency may lower the quality threshold, but it does not remove the limit.
         max_distance = max(180.0, cfg.width * 0.22)
         if urgency > 0.75:
             max_distance *= 1.15
@@ -440,7 +440,7 @@ class PlayerAgent(mesa.Agent):
         if gk_off_line and shot.distance < 300.0 and shot.xg >= 0.05:
             return True
 
-        # Sinon, comparer avec la possibilité d'avancer en dribble.
+        # Otherwise, compare it with the option of moving forward with dribbling.
         dribble = self.best_dribble_option()
         if (
             shot.distance > 170.0
@@ -460,7 +460,7 @@ class PlayerAgent(mesa.Agent):
             return False
         goal_x = self.model.cfg.opponent_goal_x(self.team)
         gk_from_goal = abs(goalkeeper.pos[0] - goal_x)
-        # Sa position de formation n'est pas une « sortie ».
+        # Their training position is not an "exit".
         if gk_from_goal < max(55.0, self.model.cfg.width * 0.075):
             return False
         if self.goal_distance > 230.0:
@@ -477,7 +477,7 @@ class PlayerAgent(mesa.Agent):
         return None
 
     def can_break_defense(self) -> bool:
-        """Un couloir devant permet-il de progresser sans passe de sécurité ?"""
+        """Does a corridor ahead allow you to move forward without a safety pass?"""
         if not self.has_ball:
             return False
         forward = self.forward_dribble_option()
@@ -517,8 +517,8 @@ class PlayerAgent(mesa.Agent):
         _nearest, opp_distance = self.model.nearest_player(
             self.pos, team=self.opponent_team, exclude=self
         )
-        # Les options de passe ne sont utiles qu'au porteur : on évite de
-        # calculer tout le voisinage pour les 21 autres joueurs.
+        # Pass options are only useful to the holder: we avoid
+        # calculate the entire neighbourhood for the other 21 players.
         mate = self.best_mate() if self.has_ball else None
         mate_free = False
         if mate is not None:
@@ -739,8 +739,8 @@ class PlayerAgent(mesa.Agent):
             return True
         if not self.current_plan:
             return False
-        # Sous forte pression avec un coéquipier libre, un plan de dribble
-        # n'est plus le bon plan : on replanifie une passe.
+        # Under heavy pressure with a free teammate, a dribbling plan
+        # This is no longer the right plan: we're rescheduling a visit.
         if (
             self.pressure == "HIGH"
             and self.current_plan[0] == "DRIBBLE_FORWARD"
@@ -782,8 +782,8 @@ class PlayerAgent(mesa.Agent):
         action_name = PLAN_TO_ACTION.get(name)
         if action_name is None:
             return self.action_for_intention()
-        # Un plan symbolique peut proposer SHOOT, mais la décision tactique
-        # réelle doit confirmer que le tir est raisonnable.
+        # A symbolic plan may suggest SHOOT, but the tactical decision
+        # must confirm that the shot is reasonable.
         if action_name == "SHOOT" and not self.should_shoot():
             self.current_plan = []
             self.plan_computed_for = None
@@ -791,7 +791,7 @@ class PlayerAgent(mesa.Agent):
         return Action(action_name)
 
     def build_team_plan(self) -> list[PlannedAction]:
-        """Plan multi-agent minimal : course du receveur, passe, tir."""
+        """Minimum multi-agent plan: receiver's run, pass, shot."""
         model = self.model
         if not model.cfg.use_planning or not self.has_ball or self.pass_confirmed_by is None:
             return []
@@ -1038,8 +1038,8 @@ class PlayerAgent(mesa.Agent):
         if self.can_break_defense():
             return Action("DRIBBLE")
         state = self.rl_state()
-        # Tant que la table Q est vide, on garde la décision BDI/plan : la démo
-        # reste intelligible avant tout entraînement.
+        # As long as table Q is empty, we keep the BDI/plan decision: the demo
+        # remains intelligible before any training.
         if not self.model.cfg.training and all(
             self.learner.q[(state, action)] == 0.0 for action in self.learner.actions
         ):
@@ -1062,7 +1062,7 @@ class PlayerAgent(mesa.Agent):
         name = self.learner.choose_from(state, candidates, self.model.prng)
         return Action(name)
 
-    # ============================================================= exécution
+    # Implementation
     def _clamp(self, pos: tuple[float, float]) -> tuple[float, float]:
         cfg = self.model.cfg
         x = max(self.radius, min(cfg.width - self.radius, pos[0]))
@@ -1080,7 +1080,7 @@ class PlayerAgent(mesa.Agent):
         if norm < 1e-6:
             dx, dy, norm = float(self.attack_sign), 1.0, 1.0
         target = (self.pos[0] + dx / norm * distance, self.pos[1] + dy / norm * distance)
-        # Si on est collé au bord, on repart vers l'intérieur.
+        # If we're stuck on the edge, we head back inwards.
         target = (target[0], target[1])
         self._move_toward(self._clamp(target))
 
@@ -1230,7 +1230,7 @@ class PlayerAgent(mesa.Agent):
                     self._move_toward(tuple(ball.pos))
         elif action.name == "HOLD":
             self.move_target = self.pos
-        else:  # pragma: no cover - garde-fou
+        else:  # pragma: no cover - safeguard
             self._move_toward(tuple(ball.pos))
 
     # ============================================================== step
@@ -1244,7 +1244,7 @@ class PlayerAgent(mesa.Agent):
         if self.duel_state == "FALL":
             self.last_action = None
             self.last_module = "duel"
-            self.last_reason = "au sol après un duel"
+            self.last_reason = "on the ground after a duel"
             return
         self.update_roam()
         if self.tackle_cooldown > 0:
@@ -1277,14 +1277,14 @@ class PlayerAgent(mesa.Agent):
             )
             module = "receive"
             self.last_reason = (
-                f"réception d'une passe {pass_info.get('pass_type', 'short')}"
+                f"receiving a pass {pass_info.get('pass_type', 'short')}"
             )
         else:
             urgent = reactive_layer(self)
             if urgent is not None:
                 action = urgent
                 module = "reactive"
-                self.last_reason = f"urgence réactive : {urgent.name}"
+                self.last_reason = f"reactive urgency: {urgent.name}"
             elif cfg.use_bdi:
                 self.desires = self.generate_desires()
                 previous_intention = self.intention
@@ -1318,13 +1318,13 @@ class PlayerAgent(mesa.Agent):
                     action = fsm_action(self)
                     module = "fsm"
                 self.last_reason = (
-                    f"règle {self.last_rule}" if self.last_rule else "automate"
+                    f"rule {self.last_rule}" if self.last_rule else "automaton"
                 )
 
         if self.role == "GK":
             action = goalkeeper.decide(self)
             module = "goalkeeper"
-            self.last_reason = f"gardien {self.gk_state}"
+            self.last_reason = f"goalkeeper {self.gk_state}"
 
         if (
             cfg.mode == "hybrid"
@@ -1345,7 +1345,7 @@ class PlayerAgent(mesa.Agent):
         self.last_action_tick = self.model.match_tick
         self.execute(action)
 
-        # Consomme la tête de plan quand son effet est réellement obtenu.
+        # Consumes the team plan when its effect is actually achieved.
         if cfg.use_planning and self.current_plan:
             head = self.current_plan[0]
             expected = PLAN_TO_ACTION.get(head)
@@ -1418,7 +1418,7 @@ class PlayerAgent(mesa.Agent):
         self.velocity = (0.0, 0.0)
         self.heading = 0.0
 
-    # ======================================================== explicabilité
+    # Explainability
     def explain_decision(self, action: Action, module: str) -> dict[str, Any]:
         q_value = None
         state = self.last_rl_state if self.last_rl_state is not None else self.rl_state()

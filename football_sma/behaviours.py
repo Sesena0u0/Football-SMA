@@ -1,15 +1,15 @@
-"""Comportements réactifs (TP0 / TP1).
+"""Reactive behaviours. Three complementary mechanisms, from the simplest to
+the most structured:
 
-Trois mécanismes complémentaires, du plus simple au plus structuré :
+1. **Automaton**: four states - CHASE / ATTACK / SUPPORT / DEFEND.
+2. **Subsumption**: priority reactive modules that inhibit deliberative
+   decision-making (avoiding a collision, protecting the ball, defensive
+   emergency).
+3. **Production rules**: rules of the form 'condition => action' with
+   priorities and conflict resolution.
 
-1. **Automate** : quatre états CHASE / ATTACK / SUPPORT / DEFEND.
-2. **Subsomption** : modules réactifs prioritaires qui inhibent la décision
-   délibérative (éviter une collision, protéger le ballon, urgence défensive).
-3. **Règles de production** : base de règles ``condition ⇒ action`` avec
-   priorités et résolution de conflit.
-
-Les fonctions prennent un ``PlayerAgent`` en argument pour rester testables et
-éviter les imports circulaires.
+The functions take a 'PlayerAgent' as an argument to remain testable and avoid
+circular imports.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from .agents import PlayerAgent
 
 
-# --------------------------------------------------------------- action
+# Action
 @dataclass
 class Action:
     name: str
@@ -39,9 +39,9 @@ DEFEND = "DEFEND"
 FSM_STATES = (CHASE, ATTACK, SUPPORT, DEFEND)
 
 
-# ------------------------------------------------------------------ TP0
+# ------------------------------------------------------------ automaton
 def update_fsm_state(agent: "PlayerAgent") -> str:
-    """Transitions de l'automate du TP0."""
+    """State transitions of the reactive automaton."""
     owner = agent.model.ball.owner
     if agent.has_ball:
         state = ATTACK
@@ -52,7 +52,7 @@ def update_fsm_state(agent: "PlayerAgent") -> str:
     else:
         state = DEFEND
 
-    # Le gardien ne monte pas chasser le ballon au milieu du terrain.
+    # The goalkeeper doesn't come out to chase the ball in the midfield.
     if agent.role == "GK" and not agent.has_ball:
         state = SUPPORT if owner is not None and owner.team == agent.team else DEFEND
     return state
@@ -71,19 +71,19 @@ def fsm_action(agent: "PlayerAgent") -> Action:
     return Action("DEFEND")
 
 
-# --------------------------------------------------------------- TP1
+# --------------------------------------------------------- reactive layer
 def reactive_layer(agent: "PlayerAgent") -> Action | None:
-    """Subsomption : retourne une action urgente ou None.
-
-    Ordre de priorité (le premier module qui répond gagne) :
-    1. urgence défensive devant son but ;
-    2. protéger le ballon sous forte pression ;
-    3. éviter une collision.
+    """    Subsumption: returns an urgent action or None.
+        
+            Order of priority (the first module that responds wins):
+            1. Defensive urgency in front of its goal;
+            2. Protect the ball under high pressure;
+            3. Avoid a collision.
     """
     model = agent.model
     ball = model.ball
 
-    # 1. Urgence devant le but : ballon libre ou adversaire très proche.
+    # 1. Urgency in front of goal: loose ball or opponent very close.
     if agent.role == "GK":
         far_from_goal = abs(ball.pos[0] - agent.own_goal[0]) + abs(
             ball.pos[1] - agent.own_goal[1]
@@ -100,8 +100,8 @@ def reactive_layer(agent: "PlayerAgent") -> Action | None:
     ):
         return Action("INTERCEPT")
 
-    # 2. Protéger le ballon sous pression quand aucune passe n'est ouverte
-    #    ou quand l'adversaire est collé au porteur.
+    # 2. Protect the ball under pressure when there are no open passes
+    # or when the opponent is right behind the ball carrier.
     if agent.has_ball and agent.pressure == "HIGH":
         mate = agent.best_mate()
         opponent, distance = model.nearest_player(
@@ -116,7 +116,7 @@ def reactive_layer(agent: "PlayerAgent") -> Action | None:
     else:
         agent.protect_ticks = 0
 
-    # 3. Éviter une collision imminente (hors porteur, qui doit pouvoir percer).
+    # 3. Avoid an imminent collision (excluding the carrier, which must be able to break through).
     if not agent.has_ball:
         other, distance = model.nearest_player(agent.pos, exclude=agent)
         if other is not None and distance < 2.0 * agent.radius:
@@ -125,7 +125,7 @@ def reactive_layer(agent: "PlayerAgent") -> Action | None:
     return None
 
 
-# ------------------------------------------------------- règles de production
+# Rules of production
 RuleCondition = Callable[["PlayerAgent"], bool]
 RuleFactory = Callable[["PlayerAgent"], Action]
 
@@ -151,7 +151,7 @@ def _pass_if_better(agent: "PlayerAgent") -> bool:
     option = agent.best_pass_option()
     if option is None or option.score < agent.model.cfg.min_pass_score:
         return False
-    # Une passe doit progresser ou créer une vraie menace.
+    # A pass must move the ball forward or create a real threat.
     if option.progress < 0.01 and option.receiver_shot_quality < 0.10:
         return False
     shot = agent.shot_quality()
@@ -201,7 +201,7 @@ def _maintain_shape(agent: "PlayerAgent") -> bool:
     return agent.role not in ("GK", "DEF") and not agent.is_pressing()
 
 
-# (nom, condition, fabrique d'action, priorité)
+# (name, condition, action factory, priority)
 RULES: tuple[tuple[str, RuleCondition, RuleFactory, int], ...] = (
     ("gk_clear", _gk_clear, lambda a: Action("PASS"), 98),
     ("round_keeper", _round_keeper_if_possible, lambda a: Action("ROUND_KEEPER"), 101),
@@ -220,7 +220,7 @@ RULES: tuple[tuple[str, RuleCondition, RuleFactory, int], ...] = (
 
 
 def production_decision(agent: "PlayerAgent") -> tuple[Action, str | None]:
-    """Applique les règles applicables et retient la priorité maximale."""
+    """Applies the applicable rules and selects the highest priority."""
     applicable: list[tuple[int, str, RuleFactory]] = []
     for name, condition, factory, priority in RULES:
         if condition(agent):

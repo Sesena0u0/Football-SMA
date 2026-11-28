@@ -13,7 +13,7 @@ def test_player_does_not_reverse_instantly(factory):
     agent.velocity = (2.0, 0.0)
 
     movement.steer(agent, (300.0, 250.0))
-    assert agent.velocity[0] > 0.0  # il commence à tourner, sans téléportation
+    assert agent.velocity[0] > 0.0  # he starts turning, without teleporting
 
     for _ in range(30):
         movement.steer(agent, (300.0, 250.0))
@@ -51,5 +51,5 @@ def test_carrier_turns_slower_than_free_player(factory):
 
     movement.steer(carrier, (100.0, 250.0))
     movement.steer(free, (100.0, 250.0))
-    # Le porteur tourne moins vite : son angle est plus proche de 0.
+    # The carrier turns more slowly: its angle is closer to 0.
     assert abs(carrier.heading) < abs(free.heading)

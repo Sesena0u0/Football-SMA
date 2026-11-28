@@ -1,18 +1,26 @@
-# Assets optionnels
+# Assets
 
-Le rendu fonctionne sans aucun asset (rectangles et cercles). Pour une image de
-gardien en plongeon :
+The game uses optional pixel-art assets. If they are missing, the viewer falls
+back to simple vector shapes.
 
-- placez `assets/gk_dive.png` (idéalement un PNG transparent, 18 × 44 ou plus
-  grand, dessiné dans le sens du plongeon « vers le bas ») ;
-- `viewer.py` la charge automatiquement et utilise
-  `pygame.transform.flip(image, gk_dive_dir < 0, False)` pour le plongeon dans
-  l'autre sens : une seule image suffit.
+## Pixel art (`apixelkit/`)
 
-Le rectangle de secours est allongé **latéralement** (18 × 44), pas vers l'avant.
+- player and goalkeeper sprite sheets (16x16 frames, JSON animation metadata);
+- ball spin strip;
+- pitch tiles, dugout, palette and HUD badge;
+- fonts in `assets/fonts/`.
 
-## Pixel art du mode jeu
+The free sample of the Retro Football Kit by **Leckie Pixel Studio** is used
+under its own licence (see `assets/apixelkit/LICENCE.txt`): use in games is
+allowed, redistribution of the asset files is not.
 
-- `assets/apixelkit/pitch/dugout.png` : banc de touche 96 × 40, fond transparent.
-  Il est vu de dessus/derrière : seule la toiture est visible, l'ouverture est
-  tournée vers le terrain. Le rendu y ajoute la fasce aux couleurs du club.
+## Sounds (`sounds/`)
+
+Crowd, goal, whistle and kick sounds come from Pixabay under the Pixabay Content
+License; UI sounds and the tackle impact were generated locally. See
+`assets/sounds/README.md` for sources and usage.
+
+## Fonts (`fonts/`)
+
+`Silkscreen` and `Press Start 2P` are used for the pixel UI. Check their
+respective font licences before redistributing them.

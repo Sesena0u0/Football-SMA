@@ -15,7 +15,7 @@ def test_desire_not_retained_as_intention(factory):
     carrier.intention = None
     carrier.desires = carrier.generate_desires()
     intention = carrier.select_intention()
-    # Au coup d'envoi, SCORE a une utilité supérieure à PROGRESS.
+    # At kick-off, SCORE is more useful than PROGRESS.
     assert intention == "SCORE"
     assert "PROGRESS" in carrier.desires
     assert carrier.intention != "PROGRESS"

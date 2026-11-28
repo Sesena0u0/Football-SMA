@@ -1,4 +1,4 @@
-"""Match lifecycle around the Mesa model: clock, halves, kickoff and goals."""
+"""Match lifecycle around the Mesa model: clock, halves, kick-off and goals."""
 
 from __future__ import annotations
 
@@ -194,7 +194,7 @@ class Celebration:
             start = self.start_positions.get(player.unique_id, (player.pos[0], player.pos[1]))
             target = self.targets.get(player.unique_id)
             if target is None:
-                # Opponents and distant teammates move a little, but stay put.
+                # Opponents and teammates who are far away move a little, but stay put.
                 phase = (player.unique_id % 17) * 0.7
                 sway = 2.6
                 positions[player.unique_id] = (

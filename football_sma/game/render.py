@@ -21,7 +21,7 @@ from .session import (
 
 HUD_HEIGHT = 94
 
-# Messages publicitaires affichés sur les panneaux LED du bord du terrain.
+# Advertisements displayed on the LED boards around the pitch.
 AD_MESSAGES = (
     ("SESENA", (104, 20, 36), (255, 246, 240), (232, 74, 96)),
     ("SESENA", (18, 38, 64), (255, 222, 132), (80, 142, 242)),
@@ -40,12 +40,12 @@ class MatchRenderer:
         self.view_h = theme.HEIGHT - HUD_HEIGHT
         cfg = self.model.cfg
 
-        # Géométrie du stade : d'abord une bande de pelouse (zone technique,
-        # bancs, pubs), puis la piste d'athlétisme ovale autour.
+        # Stadium geometry: first, a strip of grass (technical area,
+        # benches, pubs), then the oval athletics track around it.
         self.apron_y = cfg.height * 0.11
         self.track_width = cfg.height * 0.11
-        # Les lignes droites de la piste doivent dépasser les coins du terrain
-        # pour que les virages restent à l'extérieur du gazon et des pubs.
+        # The straight lines of the runway must extend beyond the corners of the field
+        # so that the corners stay outside the grass and the pubs.
         self.track_inner_x = max(
             cfg.goal_depth + cfg.height * 0.05,
             cfg.height * 0.44,
@@ -54,9 +54,9 @@ class MatchRenderer:
         self.track_outer_x = self.track_inner_x + self.track_width
         self.track_outer_y = self.apron_y + self.track_width
 
-        # Cadrage caméra : on cadre le terrain et la zone technique (bancs,
-        # pubs), pas toute la piste. La piste reste visible seulement si on
-        # dézoome ou lors des plans larges de célébration.
+        # Camera framing: We frame the pitch and the technical area (benches,
+        # pubs), not the whole track. The track remains visible only if we
+        # zooms out or during wide shots of celebrations.
         self.margin_x = max(
             cfg.goal_depth + self.apron_y * 0.22, cfg.width * 0.02
         )
@@ -115,7 +115,7 @@ class MatchRenderer:
         return max(low, min(high, value))
 
     def _celebration_bench_target(self) -> tuple[float, float] | None:
-        """Pendant la célébration, la caméra coupe vers le banc qui exulte."""
+        """During the celebration, the camera cuts to the jubilant bench."""
         if self.session.state != STATE_CELEBRATION:
             return None
         celebration = self.session.celebration
@@ -123,7 +123,7 @@ class MatchRenderer:
             return None
         total = float(getattr(celebration, "total", 0.0))
         start = 1.6
-        # Plan court sur le banc : on revient vite aux joueurs qui célèbrent.
+        # Close-up shot of the bench: we quickly cut back to the players celebrating.
         end = min(2.9, total)
         if not (start <= celebration.elapsed <= end):
             return None
@@ -145,7 +145,7 @@ class MatchRenderer:
             world_h = self.view_h / self.scale
             bench_target = self._celebration_bench_target()
             if bench_target is not None:
-                # Plan « banc de touche » : on montre l'entraîneur qui exulte.
+                # Shot of the bench: we see the coach celebrating.
                 target = bench_target
                 look_x = 0.0
                 look_y = 0.0
@@ -367,15 +367,15 @@ class MatchRenderer:
             line_w,
         )
 
-    # ---------------------------------------------------- banc de touche
+    # In the dug-out
     def _draw_sideline(self, surface: pygame.Surface, cfg) -> None:
-        """Stade vu du dessus : pelouse périphérique puis piste ovale beige."""
+        """Stadium seen from above: perimeter lawn, then beige oval track."""
         track_color = (199, 172, 128)
         apron_color = (31, 118, 48)
         curb_color = (150, 124, 86)
         lane_color = (208, 190, 158)
 
-        # Piste extérieure : rectangle arrondi = ovale (stade).
+        # Outdoor track: rounded rectangle = oval (stadium).
         outer = self._world_rect(
             -self.track_outer_x,
             -self.track_outer_y,
@@ -392,7 +392,7 @@ class MatchRenderer:
             border_radius=radius,
         )
 
-        # Couloirs : ovales concentriques fins, pas de grille rectangulaire.
+        # Corridors: Thin concentric ovals, no rectangular grid.
         line_w = max(1, int(self.scale * 1.1))
         for index in range(1, 5):
             grow = self.track_width * (index / 5.0)
@@ -407,7 +407,7 @@ class MatchRenderer:
                 surface, lane_color, lane, line_w, border_radius=lane_radius
             )
 
-        # Pelouse intérieure : l'espace entre le terrain et la piste.
+        # Inner lawn: the area between the pitch and the track.
         apron = self._world_rect(
             -self.track_inner_x,
             -self.apron_y,
@@ -440,7 +440,7 @@ class MatchRenderer:
         size: int,
         frame: int,
     ) -> pygame.Surface:
-        """Entraîneur 16×16 en costume, agrandi au plus proche voisin."""
+        """16x16 coach in a suit, enlarged to the nearest neighbour."""
         key = (team, accent, size, frame)
         cached = self._coach_cache.get(key)
         if cached is not None:
@@ -459,7 +459,7 @@ class MatchRenderer:
             pygame.draw.rect(pixels, color, (x, y, w, h))
 
         if frame == 2:
-            # Bras levés (célébration).
+            # Arms raised (celebration).
             block(2, 2, 2, 7, suit)
             block(12, 2, 2, 7, suit)
             block(2, 0, 2, 2, skin)
@@ -470,19 +470,19 @@ class MatchRenderer:
             block(3, 10, 2, 2, skin)
             block(11, 10, 2, 2, skin)
 
-        # Jambes et chaussures.
+        # Legs and shoes.
         block(5, 11, 2, 4, suit)
         block(9, 11, 2, 4, suit)
         block(5, 14, 3, 1, shoe)
         block(8, 14, 3, 1, shoe)
 
-        # Veste, chemise et cravate aux couleurs du club.
+        # Jacket, shirt and tie in the club's colours.
         block(5, 5, 6, 7, suit)
         block(5, 5, 6, 1, suit_light)
         block(7, 5, 2, 5, shirt)
         block(7, 6, 1, 3, accent)
 
-        # Tête et cheveux.
+        # Head and hair.
         block(6, 1, 4, 4, skin)
         block(6, 1, 4, 1, hair)
         block(6, 2, 1, 1, hair)
@@ -496,7 +496,7 @@ class MatchRenderer:
         return image
 
     def _coach_celebrating(self, team: str) -> bool:
-        """Vrai si l'entraîneur de cette équipe doit exulter."""
+        """True if the coach of this team should celebrate."""
         info = self.session.celebration_info()
         if (
             self.session.state == STATE_CELEBRATION
@@ -504,7 +504,7 @@ class MatchRenderer:
             and info.get("team") == team
         ):
             return True
-        # La joie reste visible quelques instants après le retour au jeu.
+        # The joy is still visible for a few moments after returning to the game.
         events = self.model.goal_events
         if not events:
             return False
@@ -526,7 +526,7 @@ class MatchRenderer:
         tick = self.model.match_tick
         celebrating = self._coach_celebrating(team)
         if celebrating:
-            # Bras levés et petits sauts de joie.
+            # Arms raised and little jumps of joy.
             frame = 2
             bob = -3 if (tick // 5) % 2 else 0
         else:
@@ -573,7 +573,7 @@ class MatchRenderer:
             surface, accent, (rect.x, rect.bottom - edge, rect.w, edge)
         )
 
-        # Balayage lumineux animé, surtout visible sur la pub SESENA.
+        # Animated light sweep, especially visible in the SESENA ad.
         if name == "SESENA":
             length = rect.w if horizontal else rect.h
             band = max(2, int(length * 0.16))
@@ -588,7 +588,7 @@ class MatchRenderer:
                 glow.fill((255, 255, 255, 62))
                 surface.blit(glow, shine.topleft)
 
-        # Texte de la publicité.
+        # Ad copy
         if horizontal:
             size = max(6, int(rect.h * 0.58))
             image = self._ad_text(name, size, fg)
@@ -642,7 +642,7 @@ class MatchRenderer:
             self._draw_ad_panel(surface, rect, index, now, horizontal)
 
     def _draw_ad_boards(self, surface: pygame.Surface, cfg) -> None:
-        """Panneaux LED animés sur les quatre bords du terrain."""
+        """Animated LED panels on all four sides of the pitch."""
         apron = self.apron_y
         thickness = max(5.0, apron * 0.18)
         gap = apron * 0.02
@@ -691,11 +691,11 @@ class MatchRenderer:
             image = self.sprites.dugout(rect.w, rect.h)
             if image is not None:
                 surface.blit(image, rect.topleft)
-            else:  # repli vectoriel si l'asset manque
+            else:  # vector fallback if the asset is missing
                 pygame.draw.rect(surface, (44, 52, 64), rect, border_radius=3)
                 pygame.draw.rect(surface, (140, 152, 166), rect, 2, border_radius=3)
 
-            # Bandeau aux couleurs du club sur la fasce avant du toit.
+            # Strip in the club's colours on the front section of the roof.
             stripe = pygame.Rect(
                 rect.x + int(rect.w * 0.04),
                 rect.y + int(rect.h * 0.05),
@@ -713,7 +713,7 @@ class MatchRenderer:
                 "midtop",
             )
 
-            # L'entraîneur se tient derrière les panneaux, devant son banc.
+            # The coach stands behind the boards, in front of his bench.
             coach_x = cx - side * bench_w * 0.30
             coach_y = cfg.height + apron * 0.28
             self._draw_coach(

@@ -35,13 +35,13 @@ def test_defender_stays_in_his_zone(factory):
     red_forward = player(model, "Red", "FWD")
     blue_mid = player(model, "Blue", "MID")
 
-    # Attaque : le défenseur peut monter, mais pas au-delà du milieu.
+    # Attack: the defender can advance, but not past midfield.
     model.ball.attach_to(red_forward)
     attack_position = tactics.role_position(red_def)
     attack_progress = _progress(model, "Red", attack_position[0])
     assert attack_progress <= 0.47
 
-    # Défense : il redescend dans son tiers.
+    # Defence: he drops back into his third.
     model.ball.attach_to(blue_mid)
     defense_position = tactics.role_position(red_def)
     defense_progress = _progress(model, "Red", defense_position[0])

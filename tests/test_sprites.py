@@ -1,4 +1,4 @@
-"""Tests de l'habillage pixel art (sprites joueurs, gardien, ballon)."""
+"""Pixel-art sprite tests (players, goalkeeper and ball)."""
 
 from __future__ import annotations
 

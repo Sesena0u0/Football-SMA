@@ -1,15 +1,15 @@
-"""Évaluation tactique « façon jeu de football ».
+"""Tactical assessment for football.
 
-Ce module ajoute une couche d'analyse avant la décision :
+This module adds an analysis layer before decisions:
 
-- qualité d'un tir (distance, angle, gardien, défenseurs dans le cône) ;
-- qualité de chaque option de passe (ligne de passe, ouverture du receveur,
-  progression, risque d'interception) ;
-- qualité d'un dribble (espace devant, pression, bord du terrain) ;
-- placements collectifs de soutien, pressing et marquage.
+- shot quality (distance, angle, goalkeeper, defenders in the cone);
+- quality of each passing option (lane, receiver space, progression,
+  interception risk);
+- dribble quality (space ahead, pressure, touchline);
+- collective support, pressing and marking.
 
-Il ne décide pas à la place de l'agent : il fournit des scores interprétables
-que le BDI, les règles de production, la planification et le Q-learning utilisent.
+It does not decide for the agent: it provides interpretable scores used by the
+BDI layer, production rules, planning and Q-learning.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def point_segment_distance(
     start: tuple[float, float],
     end: tuple[float, float],
 ) -> tuple[float, float]:
-    """Distance d'un point à un segment et paramètre de projection (0..1)."""
+    """Distance from a point to a segment and projection parameter (0..1)."""
     dx = end[0] - start[0]
     dy = end[1] - start[1]
     length_sq = dx * dx + dy * dy
@@ -49,7 +49,7 @@ def point_segment_distance(
     return distance(point, projection), t_clamped
 
 
-# ------------------------------------------------------------------ tir
+# shot
 @dataclass(frozen=True)
 class ShotQuality:
     xg: float
@@ -61,12 +61,12 @@ class ShotQuality:
 
 
 def shot_quality(model: "SoccerModel", shooter: "PlayerAgent") -> ShotQuality:
-    """Proxy pédagogique de xG, sans prétendre à un vrai modèle statistique."""
+    """Gameplay proxy for xG, without claiming to be a true statistical model."""
     cfg = model.cfg
     goal = (cfg.opponent_goal_x(shooter.team), cfg.height / 2.0)
     dist = distance(shooter.pos, goal)
 
-    # Angle sous lequel le joueur voit la cage.
+    # The angle from which the player sees the goal.
     top = (goal[0], cfg.goal_top)
     bottom = (goal[0], cfg.goal_bottom)
     v1 = (top[0] - shooter.pos[0], top[1] - shooter.pos[1])
@@ -79,7 +79,7 @@ def shot_quality(model: "SoccerModel", shooter: "PlayerAgent") -> ShotQuality:
 
     distance_factor = math.exp(-dist / 330.0)
 
-    # Défenseurs dans le cône de tir (hors gardien).
+    # Defenders in the shooting zone (excluding the goalkeeper).
     defenders = 0
     for opponent in model.players:
         if opponent.team == shooter.team or opponent.role == "GK":
@@ -89,7 +89,7 @@ def shot_quality(model: "SoccerModel", shooter: "PlayerAgent") -> ShotQuality:
             defenders += 1
     block_factor = max(0.25, 1.0 - 0.22 * defenders)
 
-    # Le gardien : centré = plus difficile ; décalé = plus facile.
+    # The goalkeeper: centred = more difficult; off-centre = easier.
     goalkeeper = next(
         (p for p in model.team_players[shooter.opponent_team] if p.role == "GK"),
         None,
@@ -109,7 +109,7 @@ def shot_quality(model: "SoccerModel", shooter: "PlayerAgent") -> ShotQuality:
     if dist > 380.0:
         xg *= 0.6
 
-    # Finition et sang-froid du joueur.
+    # The player's finishing and composure.
     finishing = 0.88 + 0.12 * (shooter.attributes.finishing / 100.0)
     composure = 1.0 + 0.10 * ((shooter.attributes.composure - 50) / 100.0)
     if shooter.pressure == "HIGH":
@@ -126,7 +126,7 @@ def shot_quality(model: "SoccerModel", shooter: "PlayerAgent") -> ShotQuality:
     )
 
 
-# ------------------------------------------------------------------ passe
+# Pass 
 @dataclass(frozen=True)
 class PassOption:
     receiver: "PlayerAgent"
@@ -144,7 +144,7 @@ class PassOption:
 
 
 def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption]:
-    """Évalue toutes les cibles de passe possibles, de la meilleure à la pire."""
+    """Assess all possible passing targets, from the best to the worst."""
     options: list[PassOption] = []
     start = tuple(passer.pos)
     cfg = model.cfg
@@ -153,7 +153,7 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
         if mate is passer:
             continue
 
-        # Point d'anticipation : on vise légèrement devant le receveur.
+        # Anticipation point: Aim slightly in front of the receiver.
         lead_dx = clamp(mate.pos[0] - mate.prev_pos[0], -12.0, 12.0)
         lead_dy = clamp(mate.pos[1] - mate.prev_pos[1], -12.0, 12.0)
         lead = (
@@ -236,7 +236,7 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
         if pass_type in ("back", "sideways") and passer.pressure == "HIGH":
             score += 0.05
 
-        # Anti-répétition : éviter de renvoyer systématiquement au même joueur.
+        # Anti-repetition: Avoid systematically passing to the same player.
         recent_targets = list(getattr(passer, "recent_pass_targets", []))[-4:]
         if mate.unique_id in recent_targets:
             score -= 0.12
@@ -247,7 +247,7 @@ def pass_options(model: "SoccerModel", passer: "PlayerAgent") -> list[PassOption
         if callable(pattern_penalty):
             score -= pattern_penalty(passer, mate, pass_type)
 
-        # Quand le match s'éternise sans tir, l'équipe devient plus directe.
+        # When the match drags on without a shot, the team becomes more direct.
         urgency = float(getattr(model, "attack_urgency", 0.0))
         if urgency > 0.0:
             score += urgency * (0.12 * progress_score + 0.06 * danger_bonus)
@@ -298,7 +298,7 @@ def _progress_of(model: "SoccerModel", team: str, x: float) -> float:
 
 
 def dribble_options(model: "SoccerModel", carrier: "PlayerAgent") -> list[DribbleOption]:
-    """Évalue plusieurs directions de dribble, pas seulement « vers le but »."""
+    """Consider dribbling in several directions, not just "towards the goal"."""
     cfg = model.cfg
     goal = (cfg.opponent_goal_x(carrier.team), cfg.height / 2.0)
     base_angle = math.atan2(goal[1] - carrier.pos[1], goal[0] - carrier.pos[0])
@@ -313,7 +313,7 @@ def dribble_options(model: "SoccerModel", carrier: "PlayerAgent") -> list[Dribbl
         (math.pi, "BACK"),
     )
 
-    # Pression frontale : un défenseur dans le cône devant le porteur.
+    # Frontal pressure: A defender in the cone in front of the ball carrier.
     front_pressure = 0.0
     for opponent in model.players:
         if opponent.team == carrier.team:
@@ -388,7 +388,7 @@ def best_dribble_option(model: "SoccerModel", carrier: "PlayerAgent") -> Dribble
 
 # ---------------------------------------------------------------- dribble
 def dribble_quality(model: "SoccerModel", carrier: "PlayerAgent") -> float:
-    """Qualité de l'espace disponible pour progresser en dribble."""
+    """Quality of the space available to progress with dribbling."""
     cfg = model.cfg
     goal = (cfg.opponent_goal_x(carrier.team), cfg.height / 2.0)
     dx = goal[0] - carrier.pos[0]
@@ -427,7 +427,7 @@ def dribble_quality(model: "SoccerModel", carrier: "PlayerAgent") -> float:
 
 # ------------------------------------------------------------ placements
 def phase_of(model: "SoccerModel", agent: "PlayerAgent") -> str:
-    """Phase collective : attaque, défense ou ballon libre."""
+    """Team phase: attack, defence or loose ball."""
     owner = model.ball.owner
     if owner is None:
         return "loose"
@@ -449,10 +449,10 @@ def _ensure_team_cache(model: "SoccerModel") -> None:
 
 
 def chaser_ids(model: "SoccerModel", team: str) -> set[int]:
-    """Joueurs autorisés à chasser le ballon libre.
-
-    Un seul joueur de champ normalement ; deux si le ballon est dans notre
-    tiers défensif (urgence). Les autres gardent leur poste.
+    """    Players allowed to chase the loose ball.
+    
+        Normally only one outfield player; two if the ball is in our
+        defensive third (emergency). The others stay in their positions.
     """
     _ensure_team_cache(model)
     cached = model._chaser_cache.get(team)
@@ -471,11 +471,11 @@ def chaser_ids(model: "SoccerModel", team: str) -> set[int]:
 
 
 def role_position(agent: "PlayerAgent") -> tuple[float, float]:
-    """Position cible en respectant le poste et la phase de jeu.
-
-    Un défenseur peut monter quand l'équipe attaque, mais reste sous une limite ;
-    en défense il redescend. Un attaquant ne descend pas s'enterrer dans sa
-    surface : il reste haut pour conserver une menace.
+    """    Target position, taking into account the role and the phase of play.
+    
+    A defender can move up when the team is attacking, but must stay within a certain limit;
+        When defending, they drop back. An attacker doesn't drop back to get stuck in their
+        area: he stays high to maintain a threat.
     """
     model = agent.model
     cfg = model.cfg
@@ -502,8 +502,8 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
             target_progress = 0.25 * home_progress + 0.75 * ball_progress + 0.08
             low, high = 0.28, 0.75
         else:
-            # L'attaquant propose une course vers la surface, pas rester
-            # aligné avec le milieu.
+            # The attacker makes a run towards the goal area, not to stay put
+            # aligned with the centre.
             target_progress = 0.15 * home_progress + 0.85 * ball_progress + 0.28
             low, high = 0.68, 0.95
         home_weight = 0.72
@@ -518,7 +518,7 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
             target_progress = max(0.44, home_progress * 0.80)
             low, high = 0.40, 0.60
         home_weight = 0.58
-    else:  # ballon libre : on garde la forme, le chasseur sort du bloc
+    else:  # Free ball: We keep the shape, the striker leaves the block
         if agent.role == "DEF":
             target_progress = home_progress
             low, high = 0.12, 0.36
@@ -533,7 +533,7 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
     target_progress = clamp(target_progress, low, high)
 
     if agent.role == "FWD" and not agent.has_ball:
-        # Ligne du dernier défenseur, vue depuis notre propre but.
+        # Line of the last defender, seen from our own goal.
         last_defender = 0.0
         for opponent in model.team_players[agent.opponent_team]:
             if opponent.role == "GK":
@@ -541,8 +541,8 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
             last_defender = max(
                 last_defender, _progress(model, agent.team, opponent.pos[0])
             )
-        # On reste juste derrière la ligne, avec une petite course possible
-        # si le ballon est déjà devant.
+        # We're just behind the line, with a small run possible
+        # if the ball is already in front.
         cap = (
             last_defender - 0.02
             if ball_progress <= last_defender
@@ -561,7 +561,7 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
     if phase == "defense":
         target_y = center_y + (target_y - center_y) * 0.82  # bloc compact
     if agent.role == "FWD" and not agent.has_ball:
-        # Moins de largeur : l'attaquant reste dans l'axe du but.
+        # Less width: The striker stays in line with the goal.
         target_y = center_y + (home_y - center_y) * 0.55 + (
             ball[1] - center_y
         ) * 0.20
@@ -578,7 +578,7 @@ def role_position(agent: "PlayerAgent") -> tuple[float, float]:
 def pressing_player(
     model: "SoccerModel", team: str, exclude_gk: bool = True
 ) -> "PlayerAgent | None":
-    """Joueur de champ le plus proche du ballon : responsable du pressing."""
+    """Outfield player closest to the ball: responsible for pressing."""
     _ensure_team_cache(model)
     cached = model._pressing_cache.get(team)
     if cached is not None:
@@ -597,14 +597,14 @@ def pressing_player(
 
 
 def support_point(agent: "PlayerAgent") -> tuple[float, float]:
-    """Position de soutien selon le rôle, la largeur et l'espace libre."""
+    """Supporting position depending on the role, width and free space."""
     model = agent.model
     target = agent.role_position()
     if phase_of(model, agent) != "attack":
         return target
 
     ball = model.ball.pos
-    # Décalage latéral pour ne pas s'empiler sur le porteur.
+    # Lateral offset to avoid stacking on the carrier.
     side = 1.0 if agent.home_pos[1] >= model.cfg.height / 2.0 else -1.0
     shifted = (target[0], target[1] + side * 35.0)
     for mate in model.team_players[agent.team]:
@@ -620,7 +620,7 @@ def support_point(agent: "PlayerAgent") -> tuple[float, float]:
 
 
 def defensive_point(agent: "PlayerAgent") -> tuple[float, float]:
-    """Pressing, marquage ou repli en zone selon la situation collective."""
+    """Pressing, marking or dropping back into a zone depending on the team situation."""
     model = agent.model
     cfg = model.cfg
     ball = model.ball.pos
@@ -640,8 +640,8 @@ def defensive_point(agent: "PlayerAgent") -> tuple[float, float]:
             clamp(target[1], agent.radius, cfg.height - agent.radius),
         )
 
-    # Les autres tiennent leur zone, avec un léger resserrement sur l'adversaire
-    # le plus proche s'il est dans leur secteur.
+    # The others hold their area, with a slight tightening on the opponent
+    # the nearest one, if it is in their area.
     target = agent.role_position()
     nearest = None
     nearest_distance = float("inf")
@@ -667,7 +667,7 @@ def defensive_point(agent: "PlayerAgent") -> tuple[float, float]:
     )
 
 
-# ------------------------------------------------------------ synthèse
+# SUMMARY
 @dataclass(frozen=True)
 class TacticalScores:
     shot: ShotQuality

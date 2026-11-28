@@ -1,7 +1,8 @@
-"""Métriques et exports (micro / macro).
+"""Metrics and exports (micro/macro).
 
-Le modèle expose déjà ``summary()``. Ce module agrège les épisodes et produit
-des CSV / Markdown faciles à réutiliser dans le rapport.
+The template already displays ``summary()``. This module aggregates the episodes and
+produces
+CSV/Markdown files that are easy to reuse in the report.
 """
 
 from __future__ import annotations
@@ -87,46 +88,46 @@ def write_results_markdown(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     columns = [
-        ("label", "Configuration"),
-        ("episodes", "Épisodes"),
-        ("goals_mean", "Buts"),
-        ("shots_mean", "Tirs"),
-        ("xg_avg_mean", "xG moyen"),
+        ("label", "Mode"),
+        ("episodes", "Episodes"),
+        ("goals_mean", "Goals"),
+        ("shots_mean", "Shots"),
+        ("xg_avg_mean", "Average xG"),
         ("passes_mean", "Passes"),
-        ("pass_success_mean", "Réussite passes"),
+        ("pass_success_mean", "Pass success"),
         ("possession_red_pct_mean", "Possession Red %"),
         ("interceptions_mean", "Interceptions"),
         ("tackles_mean", "Tackles"),
-        ("ball_losses_mean", "Pertes"),
+        ("ball_losses_mean", "Losses"),
         ("replans_mean", "Replans"),
         ("messages_mean", "Messages"),
-        ("reward_total_mean", "Récompense"),
+        ("reward_total_mean", "Reward"),
     ]
     lines = [
-        "# Résultats expérimentaux",
+        "# Experiment results",
         "",
-        "Généré automatiquement par `football_sma/experiments.py`.",
+        "Generated automatically by `football_sma/experiments.py`.",
         "",
-        "## Comparaison des configurations",
+        "## Mode comparison",
         "",
         markdown_table(aggregate_rows, columns),
         "",
-        "## Lecture",
+        "## Reading the table",
         "",
-        "- Les quatre configurations utilisent les mêmes graines d'évaluation.",
-        "- HYBRIDE est évalué après entraînement, avec `learning=False` et `epsilon=0`.",
-        "- Les valeurs sont des moyennes sur les épisodes ; voir `aggregate.csv` pour les écarts-types.",
+        "- All four modes use the same evaluation seeds.",
+        "- HYBRID is evaluated after training with `learning=False` and `epsilon=0`.",
+        "- Values are means over episodes; see `aggregate.csv` for standard deviations.",
         "",
     ]
     if training_rows:
         last = training_rows[-1]
         lines += [
-            "## Entraînement HYBRIDE",
+            "## HYBRID training",
             "",
-            f"- épisodes : {len(training_rows)}",
-            f"- récompense finale (dernier épisode) : {last.get('reward_total', 0):.2f}",
-            f"- buts du dernier épisode : {last.get('goals', 0)}",
-            f"- mises à jour Q cumulées : {last.get('q_updates', 0)}",
+            f"- episodes: {len(training_rows)}",
+            f"- final reward (last episode): {last.get('reward_total', 0):.2f}",
+            f"- goals in the last episode: {last.get('goals', 0)}",
+            f"- cumulative Q updates: {last.get('q_updates', 0)}",
             "",
             "Voir `training_curve.png` et `training_curve.csv`.",
             "",

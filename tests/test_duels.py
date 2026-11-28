@@ -57,7 +57,7 @@ def test_duel_does_not_attach_ball_to_tackler(factory):
     model.space.move_agent(carrier, (400.0, 250.0))
     model.space.move_agent(tackler, (414.0, 250.0))
     model.ball.attach_to(carrier)
-    # Force des valeurs favorables au défenseur pour tester le chemin « tacle ».
+    # Force defender-friendly values to exercise the tackle path.
     model.prng.uniform = lambda a, b: b  # type: ignore[method-assign]
     model._resolve_tackles()
     assert model.stats["duels"] == 1

@@ -1,15 +1,15 @@
-"""Duels et récupération du ballon.
+"""Challenges and winning the ball back.
 
-Le ballon n'est plus téléporté dans les pieds du tacleur.  Un contact déclenche
-un duel :
+The ball is no longer teleported to the tackler's feet.  Contact triggers
+a duel:
 
-- force / équilibre / tacle / agressivité / dribble / endurance ;
-- angle d'approche (un tacle par derrière est moins efficace) ;
-- poussée des deux joueurs ;
-- ballon libéré avec une vitesse et un délai de capture ;
-- trébuchement ou chute du perdant.
+- strength / balance / tackling / aggressiveness / dribbling / stamina;
+- angle of approach (a tackle from behind is less effective);
+- push from both players;
+- ball released with a speed and a time delay before it can be picked up;
+- tripping or falling of the loser.
 
-Aucune faute n'est implémentée pour l'instant.
+No fouls are implemented at the moment.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def _distance(a: tuple[float, float], b: tuple[float, float]) -> float:
 
 
 def _closing_speed(defender: "PlayerAgent", carrier: "PlayerAgent") -> float:
-    """Vitesse d'approche approximative du défenseur vers le porteur."""
+    """Approximate speed of the defender's approach towards the ball carrier."""
     current = _distance(defender.pos, carrier.pos)
     previous = _distance(defender.prev_pos, carrier.pos)
     return previous - current
@@ -119,7 +119,7 @@ def _loose_speed(
     defender: "PlayerAgent",
     closing: float,
 ) -> float:
-    """Vitesse du ballon libéré, dépendante du contact et du momentum."""
+    """Speed of the released ball, dependent on contact and momentum."""
     cfg = model.cfg
     charge = max(0.0, closing)
     carrier_momentum = math.hypot(*carrier.velocity)
@@ -153,7 +153,7 @@ def _set_stumble(agent: "PlayerAgent", model: "SoccerModel", force: float) -> No
 
 
 def resolve_duels(model: "SoccerModel") -> None:
-    """Résout le contact entre le porteur et un défenseur proche."""
+    """Resolves contact between the ball carrier and a nearby defender."""
     ball = model.ball
     carrier = ball.owner
     if carrier is None or carrier.role == "GK":
@@ -174,8 +174,8 @@ def resolve_duels(model: "SoccerModel") -> None:
         if distance > contact:
             continue
         closing = _closing_speed(defender, carrier)
-        # Un défenseur immobile peut défendre le ballon ; un défenseur qui
-        # s'éloigne ne déclenche pas de duel.
+        # A stationary defender can defend the ball; a defender who
+        # Walking away does not provoke a duel.
         if closing < -0.8:
             continue
         candidates.append((distance, -closing, defender))
@@ -194,7 +194,7 @@ def resolve_duels(model: "SoccerModel") -> None:
     closing = max(0.0, _closing_speed(defender, carrier))
     defense += min(8.0, closing * 4.0)
 
-    # Tacle par derrière : moins efficace.
+    # Tackling from behind: less effective.
     behind = (defender.pos[0] - carrier.pos[0]) * carrier.attack_sign < 0.0
     if behind:
         defense -= 10.0
@@ -204,7 +204,7 @@ def resolve_duels(model: "SoccerModel") -> None:
     _push_apart(model, carrier, defender, abs(edge))
 
     if edge >= 10.0:
-        # Le défenseur gagne : ballon libre, pas de téléportation.
+        # The defender wins: free kick, no teleportation.
         direction = (
             defender.pos[0] - carrier.pos[0],
             defender.pos[1] - carrier.pos[1],
@@ -226,13 +226,13 @@ def resolve_duels(model: "SoccerModel") -> None:
         )
         model.add_reward(defender, model.cfg.rewards["tackle"], credit=False)
     elif edge <= -10.0:
-        # Le porteur résiste : le défenseur est repoussé.
+        # The ball carrier resists: the defender is pushed back.
         _set_stumble(defender, model, abs(edge))
         defender.control_cooldown = model.cfg.control_cooldown
         defender.tackle_cooldown = model.cfg.duel_cooldown
         model.stats["duels_won"] += 1
     else:
-        # Duel équilibré : ballon libre, les deux sont déséquilibrés.
+        # Evenly matched duel: loose ball, both players are off balance.
         direction = (
             carrier.pos[0] - defender.pos[0],
             carrier.pos[1] - defender.pos[1],

@@ -1,10 +1,10 @@
-"""Le ballon.
+"""The ball.
 
-Le ballon est un agent Mesa (il a une position) mais sa physique est pilotée par
-le modèle.  Deux régimes :
+The ball is a Mesa agent (it has a position) but its physics are controlled by
+the model.  Two modes:
 
-- **porté** : ``owner`` est un joueur, le ballon est collé devant lui ;
-- **libre** : le ballon vole (passe/tir), subit la friction et peut être capturé.
+- **carried**: ``owner`` is a player, the ball is stuck in front of them;
+- **free**: The ball is in flight (pass/shot), is subject to friction and can be caught.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class Ball(mesa.Agent):
         self.shot_target: tuple[float, float] | None = None
         self.shot_tick = -1
         self.shot_distance = 0.0
-        # Attributs neutres pour les reporters Mesa.
+        # Neutral attributes for Mesa reporters.
         self.team = ""
         self.role = "BALL"
         self.intention = None
@@ -69,6 +69,6 @@ class Ball(mesa.Agent):
         self.is_shot = False
         self.shot_target = None
 
-    # Physique gérée dans SoccerModel._step_ball : ce step est un no-op.
-    def step(self) -> None:  # pragma: no cover - jamais planifié
+    # Physics managed in SoccerModel._step_ball: This step is a no-op.
+    def step(self) -> None:  # pragma: no cover - never scheduled
         return None

@@ -1,9 +1,9 @@
-"""Modèle de frappe : la vitesse vient du joueur, pas du ballon.
+"""Striking model: The speed comes from the player, not the ball.
 
-Le ballon fournit sa masse, sa friction et sa vitesse maximale ; le joueur
-fournit la force, la technique et la précision.  Les jeux de football utilisent
-le même principe : une statistique de frappe/passe produit une impulsion, puis
-la physique du ballon fait le reste.
+The ball provides its mass, friction and maximum speed; the player
+provides the strength, technique and precision.  Football games use
+the same principle: a shot/pass stat produces an impulse, then
+the physics of the ball does the rest.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ def pass_speed(
         "cross": 1.00,
         "lofted": 1.18,
     }.get(pass_type, 1.0)
-    # La fatigue réduit légèrement la puissance.
+    # Fatigue slightly reduces power.
     fatigue = 0.85 + 0.15 * getattr(passer, "stamina_factor", 1.0)
     speed = base * power * technique * type_factor * fatigue
     return _clamp(speed, cfg.pass_speed_min, min(cfg.pass_speed_max, cfg.ball_max_speed))

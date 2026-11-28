@@ -43,7 +43,7 @@ def test_goal_ball_stays_in_net_before_reset(factory):
     assert model.score["Red"] == 1
     assert model.goal_pause > 0
     assert model.goal_side == "Red"
-    # Le ballon est derrière la ligne, dans la profondeur du filet.
+    # The ball is behind the line, inside the net depth.
     assert cfg.width <= model.ball.pos[0] <= cfg.width + cfg.goal_depth
 
     for _ in range(10):

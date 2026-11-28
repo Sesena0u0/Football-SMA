@@ -1,12 +1,12 @@
-"""Croyances et révision (TP2).
+"""Beliefs and revision (WP2).
 
-Chaque croyance porte sa valeur, sa source, le tick où elle a été acquise et un
-niveau de confiance.  La politique de révision est volontairement simple mais
-fidèle à l'esprit des TMS/ATMS présentés en cours :
+Each belief has its own value, its source, the tick where it was acquired and a
+level of confidence.  The revision policy is deliberately simple but
+faithful to the spirit of the TMS/ATMS presented in class:
 
-1. une information plus fiable remplace l'ancienne ;
-2. à confiance égale, l'information la plus récente gagne ;
-3. une information moins fiable est ignorée.
+1. More reliable information replaces the old information.
+2. With equal confidence, the most recent information prevails;
+3. Less reliable information is ignored.
 """
 
 from __future__ import annotations
@@ -22,18 +22,18 @@ class Belief:
     tick: int
     confidence: float = 1.0
 
-    def __repr__(self) -> str:  # pragma: no cover - confort de debug
+    def __repr__(self) -> str:  # pragma: no cover - debug comfort
         return f"Belief({self.value!r}, {self.source}, t={self.tick}, c={self.confidence})"
 
 
 class BeliefBase:
-    """Base de croyances avec révision source / confiance / récence."""
+    """Belief base with source/trust/recency review."""
 
     def __init__(self) -> None:
         self.data: dict[str, Belief] = {}
         self.revision_count = 0
 
-    # ------------------------------------------------------------------ accès
+    # ACCESS
     def get(self, key: str, default: Any = None) -> Any:
         belief = self.data.get(key)
         return default if belief is None else belief.value
@@ -50,7 +50,7 @@ class BeliefBase:
     def items(self) -> Iterable[tuple[str, Belief]]:
         return self.data.items()
 
-    # --------------------------------------------------------------- révision
+    # Revision
     def revise(
         self,
         key: str,
@@ -59,7 +59,7 @@ class BeliefBase:
         tick: int,
         confidence: float = 1.0,
     ) -> bool:
-        """Révise une croyance. Retourne True si la valeur a effectivement changé."""
+        """Revises a belief. Returns True if the value has actually changed."""
         old = self.data.get(key)
         accept = False
 
@@ -75,7 +75,7 @@ class BeliefBase:
 
         changed = old is None or old.value != value
         if old is not None and not changed:
-            # Même valeur : on rafraîchit seulement les métadonnées.
+            # Same value: only the metadata is updated.
             self.data[key] = Belief(value, source, tick, confidence)
             return False
 
@@ -88,7 +88,7 @@ class BeliefBase:
         self,
         updates: Iterable[tuple[str, Any, str, int, float]],
     ) -> int:
-        """Applique plusieurs révisions, retourne le nombre de changements."""
+        """Applies multiple revisions, returns the number of changes."""
         changes = 0
         for key, value, source, tick, confidence in updates:
             if self.revise(key, value, source, tick, confidence):
@@ -97,7 +97,7 @@ class BeliefBase:
 
     # ---------------------------------------------------------------- export
     def compact(self) -> dict[str, Any]:
-        """Vue sérialisable pour le journal d'explicabilité."""
+        """Serialisable view for the explainability log."""
         return {key: belief.value for key, belief in self.data.items()}
 
     def sources(self) -> dict[str, str]:

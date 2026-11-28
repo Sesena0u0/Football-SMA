@@ -1,8 +1,8 @@
-"""Attributs des joueurs (façon jeu de football).
+"""Player attributes (as in a football game).
 
-Les valeurs sont sur 0–100.  Elles servent à calculer la vitesse de déplacement,
-la puissance et la précision des passes/tirs, la qualité de réception, les duels
-et les décisions du gardien.
+The values are on a scale of 0-100.  They are used to calculate movement speed,
+the power and accuracy of passes/shots, the quality of receiving, tackles,
+and the goalkeeper's decisions.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ ATTRIBUTE_DEFAULTS: dict[str, int] = {
     "strength": 65,
     "balance": 65,
     "agility": 65,
-    # technique / passe
+    # technique / pass
     "technique": 65,
     "short_passing": 65,
     "long_passing": 60,
@@ -38,12 +38,12 @@ ATTRIBUTE_DEFAULTS: dict[str, int] = {
     "off_ball": 60,
     "aggression": 50,
     "work_rate": 60,
-    # défense
+    # championing
     "defensive_awareness": 50,
     "tackling": 50,
     "interception": 50,
     "marking": 50,
-    # gardien
+    # goalkeeper
     "reflexes": 55,
     "handling": 55,
     "diving": 55,

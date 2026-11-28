@@ -27,12 +27,12 @@ def test_revision_counter_and_compact():
 
 
 def test_contradiction_scenario():
-    """Scénario B : perception fiable vs message ancien."""
+    """Scenario B: Reliable perception vs old message."""
     base = BeliefBase()
     base.revise("ball_position", (40, 20), "perception", 8, 1.0)
     base.revise("ball_position", (35, 20), "agent:7", 4, 0.7)
     assert base.get("ball_position") == (40, 20)
 
-    # Si la source du message devient plus fiable, elle gagne.
+    # If the source of the message becomes more reliable, it wins.
     base.revise("ball_position", (35, 20), "agent:7", 12, 1.0)
     assert base.get("ball_position") == (35, 20)

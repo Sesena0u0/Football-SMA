@@ -16,7 +16,7 @@ def test_ball_is_pushed_not_teleported(factory):
 
     before = tuple(model.ball.pos)
     model._update_ball_control(carrier)
-    assert model.ball.pos == before  # pas de déplacement forcé
+    assert model.ball.pos == before  # no forced displacement
     assert abs(model.ball.velocity[0]) > 0.1
 
 
@@ -58,7 +58,7 @@ def test_sharp_turn_does_not_keep_ball_glued(factory):
     model.ball.velocity = [0.0, 0.0]
     model.ball.touch_cooldown = 0
 
-    # Le porteur repart dans l'autre sens : le ballon garde son inertie.
+    # The carrier turns around: the ball keeps its inertia.
     carrier.velocity = (-2.0, 0.0)
     carrier.heading = 3.14159
     model._update_ball_control(carrier)

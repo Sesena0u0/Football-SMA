@@ -1,7 +1,7 @@
-"""Configuration centrale de la simulation.
+"""Central configuration of the simulation.
 
-Toutes les constantes « physiques » et pédagogiques sont ici afin de pouvoir
-comparer les configurations avec exactement les mêmes paramètres.
+All the "physical" and gameplay constants are here so that we can
+compare configurations with exactly the same parameters.
 """
 
 from __future__ import annotations
@@ -18,10 +18,10 @@ Mode = Literal["reactive", "bdi", "bdi_plan", "hybrid"]
 MODES: tuple[Mode, ...] = ("reactive", "bdi", "bdi_plan", "hybrid")
 
 MODE_LABELS: dict[str, str] = {
-    "reactive": "RÉACTIF",
+    "reactive": "REACTIVE",
     "bdi": "BDI",
     "bdi_plan": "BDI+PLAN",
-    "hybrid": "HYBRIDE",
+    "hybrid": "HYBRID",
 }
 
 VALID_ROLES = ("GK", "DEF", "MID", "FWD")
@@ -29,7 +29,7 @@ VALID_ROLES = ("GK", "DEF", "MID", "FWD")
 
 @dataclass(frozen=True)
 class PlayerSpec:
-    """Joueur configurable (position normalisée depuis son propre but)."""
+    """Configurable player (standardised position from their own goal)."""
 
     role: str
     position: tuple[float, float]
@@ -43,24 +43,24 @@ class PlayerSpec:
 
 @dataclass
 class SimConfig:
-    """Paramètres d'un match / d'une expérience."""
+    """Settings for a match/experience."""
 
-    # --- Terrain et effectifs ------------------------------------------------
+    # --- Site and workforce ------------------------------------------------
     width: float = 800.0
     height: float = 500.0
     players_per_team: int = 5
     role_layout: tuple[str, ...] = ("GK", "DEF", "DEF", "MID", "FWD")
     rosters: dict[str, list[PlayerSpec]] | None = None
     goal_width: float = 160.0
-    # 0 = profondeur calculée automatiquement (proportionnelle à la largeur).
+    # 0 = depth calculated automatically (proportional to the width).
     goal_depth: float = 0.0
 
-    # --- Géométrie -----------------------------------------------------------
+    # Geometry 
     player_radius: float = 10.0
     ball_radius: float = 7.0
     control_radius: float = 17.0
 
-    # --- Vitesses (unités de terrain par tick) -------------------------------
+    # --- Speeds (field units per tick) -------------------------------
     speed_min: float = 1.8
     speed_max: float = 2.5
     pass_speed_min: float = 6.0
@@ -69,7 +69,7 @@ class SimConfig:
     ball_friction: float = 0.985
     kick_cooldown: int = 3
 
-    # --- Physique du ballon --------------------------------------------------
+    # --- Physics of the ball --------------------------------------------------
     ball_mass: float = 0.43
     ball_drag: float = 0.0015
     ball_restitution: float = 0.55
@@ -91,7 +91,7 @@ class SimConfig:
     gk_hand_area_width_factor: float = 0.18
     gk_hand_area_height_factor: float = 0.46
 
-    # --- Duels / récupération du ballon -------------------------------------
+    # --- Duels/winning the ball back -------------------------------------
     duel_contact_margin: float = 6.0
     duel_cooldown: int = 12
     loose_ball_lock: int = 4
@@ -111,7 +111,7 @@ class SimConfig:
     min_shot_xg: float = 0.12
     min_pass_score: float = 0.52
 
-    # --- Déroulement ---------------------------------------------------------
+    # Execution 
     sides_swapped: bool = False
     max_ticks: int = 2000
     goal_pause_ticks: int = 90
@@ -129,7 +129,7 @@ class SimConfig:
     epsilon_min: float = 0.05
     epsilon_decay: float = 0.995
 
-    # --- Formation (x normalisé depuis son propre but, y normalisé) ----------
+    # --- Formation (x normalised from its own goal, y normalised) ----------
     formation: dict[str, tuple[tuple[float, float], ...]] = field(
         default_factory=lambda: {
             "GK": ((0.055, 0.50),),
@@ -139,7 +139,7 @@ class SimConfig:
         }
     )
 
-    # --- Récompenses pédagogiques (TP5) --------------------------------------
+    # --- Reward shaping ------------------------------------------------------
     rewards: dict[str, float] = field(
         default_factory=lambda: {
             "goal": 20.0,
@@ -159,7 +159,7 @@ class SimConfig:
     # ------------------------------------------------------------------ flags
     @property
     def use_bdi(self) -> bool:
-        """Le mode active-t-il les désirs / intentions ?"""
+        """Does the mode activate desires/intentions?"""
         return self.mode in ("bdi", "bdi_plan", "hybrid")
 
     @property
@@ -182,7 +182,7 @@ class SimConfig:
 
     @property
     def attack_sign(self) -> dict[str, int]:
-        """+1 : attaque vers la droite, -1 : vers la gauche."""
+        """+1: attack to the right, -1: to the left."""
         red = -1 if self.sides_swapped else 1
         return {"Red": red, "Blue": -red}
 
@@ -205,7 +205,7 @@ class SimConfig:
     def resolve_position(
         self, team: str, normalized: tuple[float, float]
     ) -> tuple[float, float]:
-        """Convertit (x depuis son but, y) en coordonnées terrain."""
+        """Converts (x from its goal, y) into ground coordinates."""
         x = self.own_goal_x(team) + normalized[0] * (
             self.opponent_goal_x(team) - self.own_goal_x(team)
         )
@@ -218,7 +218,7 @@ class SimConfig:
         path = Path(path)
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
-            raise ValueError("le fichier de configuration doit contenir un objet JSON")
+            raise ValueError("the configuration file must contain a JSON object")
         return cls.from_dict(data)
 
     @classmethod
@@ -233,7 +233,7 @@ class SimConfig:
         width = float(field_data.get("width", 800.0))
         height = float(field_data.get("height", 500.0))
         if width <= 0 or height <= 0:
-            raise ValueError("width et height doivent être strictement positifs")
+            raise ValueError("width and height must be strictly positive")
 
         player_scale = float(data.get("player_speed_scale", 1.0))
         ball_scale = float(data.get("ball_speed_scale", 1.0))
@@ -241,14 +241,14 @@ class SimConfig:
         pass_max = float(ball_data.get("pass_speed_max", 12.0)) * ball_scale
         shot_speed = float(ball_data.get("shot_speed", 15.0)) * ball_scale
         if pass_min > pass_max:
-            raise ValueError("pass_speed_min doit être <= pass_speed_max")
+            raise ValueError("pass_speed_min must be <= pass_speed_max")
 
         rosters = None
         teams_data = data.get("teams")
         coordinates = str(data.get("coordinates", "own_goal")).lower()
         if coordinates not in ("own_goal", "field", "absolute"):
             raise ValueError(
-                "coordinates doit valoir 'own_goal', 'field' ou 'absolute'"
+                "coordinates must be 'own_goal', 'field' ou 'absolute'"
             )
 
         if teams_data is not None:
@@ -257,14 +257,14 @@ class SimConfig:
                 entries = teams_data.get(team)
                 if not isinstance(entries, list) or not entries:
                     raise ValueError(
-                        f"teams.{team} doit être une liste non vide de joueurs"
+                        f"teams.{team} must be a non-empty list of players"
                     )
                 specs: list[PlayerSpec] = []
                 for index, entry in enumerate(entries):
                     role = str(entry.get("role", "MID")).upper()
                     if role not in VALID_ROLES:
                         raise ValueError(
-                            f"teams.{team}[{index}] : rôle inconnu {role!r}"
+                            f"teams.{team}[{index}] : unknown role {role!r}"
                         )
                     attributes = PlayerAttributes.from_dict(entry.get("attributes"))
                     raw_speed = entry.get("speed")
@@ -275,7 +275,7 @@ class SimConfig:
                     speed *= player_scale
                     if speed <= 0:
                         raise ValueError(
-                            f"teams.{team}[{index}] : speed doit être > 0"
+                            f"teams.{team}[{index}] : speed must be > 0"
                         )
                     position = entry.get("position")
                     if isinstance(position, dict):
@@ -286,20 +286,20 @@ class SimConfig:
                         py = float(position[1])
                     else:
                         raise ValueError(
-                            f"teams.{team}[{index}] : position attendue [x, y]"
+                            f"teams.{team}[{index}] : position must be [x, y]"
                         )
 
                     if coordinates == "absolute":
                         if not (0.0 <= px <= width and 0.0 <= py <= height):
                             raise ValueError(
-                                f"teams.{team}[{index}] : position absolue hors terrain"
+                                f"teams.{team}[{index}] : absolute position outside the field"
                             )
                         px_field = px / width
                         py_norm = py / height
                     else:
                         if not (0.0 <= px <= 1.0 and 0.0 <= py <= 1.0):
                             raise ValueError(
-                                f"teams.{team}[{index}] : position normalisée hors [0,1]"
+                                f"teams.{team}[{index}] : normalized position outside [0,1]"
                             )
                         px_field = px
                         py_norm = py
@@ -307,7 +307,7 @@ class SimConfig:
                     if coordinates == "own_goal":
                         x_norm = px_field
                     else:
-                        # 'field' / 'absolute' : x est mesuré depuis la gauche.
+                        # 'field' / 'absolute': x is measured from the left.
                         x_norm = px_field if team == "Red" else 1.0 - px_field
                     specs.append(
                         PlayerSpec(role, (x_norm, py_norm), speed, attributes)
@@ -408,17 +408,17 @@ class SimConfig:
         if self.mode not in MODES:
             raise ValueError(f"mode inconnu : {self.mode!r} (attendu : {MODES})")
         if self.goal_depth <= 0.0:
-            # Un filet assez profond pour que le ballon y reste visible.
+            # A net that is deep enough for the ball to remain visible.
             self.goal_depth = max(30.0, self.goal_width * 0.30)
         if self.rosters is not None:
             for team in ("Red", "Blue"):
                 specs = self.rosters.get(team)
                 if not specs:
-                    raise ValueError(f"rosters.{team} doit contenir au moins un joueur")
+                    raise ValueError(f"rosters.{team} must contain at least one player")
                 for index, spec in enumerate(specs):
                     if spec.role not in VALID_ROLES:
                         raise ValueError(
-                            f"rosters.{team}[{index}] : rôle inconnu {spec.role!r}"
+                            f"rosters.{team}[{index}] : unknown role {spec.role!r}"
                         )
                     if not (0.0 <= spec.position[0] <= 1.0):
                         raise ValueError(
@@ -430,16 +430,16 @@ class SimConfig:
                         )
                     if spec.speed is not None and spec.speed <= 0:
                         raise ValueError(
-                            f"rosters.{team}[{index}] : speed doit être > 0"
+                            f"rosters.{team}[{index}] : speed must be > 0"
                         )
         else:
             if len(self.role_layout) != self.players_per_team:
-                raise ValueError("role_layout doit contenir players_per_team rôles")
+                raise ValueError("role_layout must contain players_per_team roles")
             if self.players_per_team % 2 == 0:
-                raise ValueError("players_per_team doit être impair (un gardien)")
+                raise ValueError("players_per_team must be odd (one goalkeeper)")
         if not (0.0 <= self.epsilon <= 1.0):
-            raise ValueError("epsilon doit être dans [0, 1]")
+            raise ValueError("epsilon must be in [0, 1]")
         if not (0.0 < self.alpha <= 1.0):
-            raise ValueError("alpha doit être dans ]0, 1]")
+            raise ValueError("alpha must be in ]0, 1]")
         if not (0.0 <= self.gamma <= 1.0):
-            raise ValueError("gamma doit être dans [0, 1]")
+            raise ValueError("gamma must be in [0, 1]")

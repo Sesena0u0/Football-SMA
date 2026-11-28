@@ -1,7 +1,4 @@
 """Small audio manager for menu and match sound effects.
-
-The MCP Pixabay integration only exposes images/videos, not audio, so these
-WAV files are generated locally (numpy) and are free to use with the project.
 """
 
 from __future__ import annotations

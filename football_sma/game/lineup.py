@@ -1,4 +1,4 @@
-"""Lineups, benches and pre-match formation management."""
+"""Line-ups, benches and pre-match formation management."""
 
 from __future__ import annotations
 

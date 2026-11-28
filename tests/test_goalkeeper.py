@@ -56,7 +56,7 @@ def test_goalkeeper_parry_releases_ball(factory):
     model.gk_parry(gk)
     assert not gk.has_ball
     assert model.stats["parries"] == 1
-    assert model.ball.velocity[0] > 0  # ballon repoussé vers l'extérieur
+    assert model.ball.velocity[0] > 0  # ball pushed outward
 
 
 def test_goalkeeper_claim_sets_hold(factory):
@@ -104,12 +104,12 @@ def test_parry_direction_depends_on_contact_point(factory):
     model = factory("bdi_plan", seed=0, max_ticks=30)
     gk = _red_gk(model)
     model.ball.owner = None
-    model.ball.pos = (18.0, 275.0)  # ballon sous le gardien
+    model.ball.pos = (18.0, 275.0)  # ball under the goalkeeper
     model.ball.velocity = [-18.0, 5.0]
     model.ball.is_shot = True
     model.gk_parry(gk)
-    assert model.ball.velocity[0] > 0  # repoussé hors du but
-    assert model.ball.velocity[1] > 0  # côté du point de contact
+    assert model.ball.velocity[0] > 0  # pushed outside the goal
+    assert model.ball.velocity[1] > 0  # side of the contact point
     assert gk.gk_anim_ticks > 0
     assert gk.gk_save_type == "parry"
 
@@ -144,7 +144,7 @@ def test_goalkeeper_covers_angle_without_following_ball_y(factory):
     model.ball.velocity = [0.0, 0.0]
     target = goalkeeper.goal_position(gk)
     assert abs(target[1] - center) < abs(80.0 - center)
-    assert target[0] > 10.0  # il sort légèrement de sa ligne
+    assert target[0] > 10.0  # he steps slightly off his line
 
 
 def test_goalkeeper_depth_varies_with_distance(factory):

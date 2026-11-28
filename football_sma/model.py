@@ -1,14 +1,14 @@
-"""Modèle de football et orchestration (Mesa).
+"""Football model and orchestration (Mesa).
 
-Le modèle gère :
+The model manages:
 
-- l'espace continu et la formation des deux équipes ;
-- la possession, les passes, les tirs, les buts et les remises en jeu ;
-- le bus de messages (livraison au tick suivant) ;
-- les récompenses TP5, les compteurs micro/macro et la collecte Mesa ;
-- la trace d'explicabilité.
+- the continuous space and the formation of the two teams;
+- possession, passes, shots, goals and restarts;
+- the message bus (delivery at the next tick);
+- reward shaping, micro/macro counters and Mesa collection;
+- the explainability trace.
 
-Il n'importe **jamais** pygame : le rendu est un observateur externe.
+It **never** imports pygame: the renderer is an external observer.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ class SoccerModel(mesa.Model):
         self.prng = random.Random(cfg.seed)
         self.space = ContinuousSpace(cfg.width, cfg.height, torus=False)
 
-        # --- état du match ------------------------------------------------
+        # --- match status ------------------------------------------------
         self.tick = 0
         self.match_tick = 0
         self.done = False
@@ -78,7 +78,7 @@ class SoccerModel(mesa.Model):
         self.pass_patterns: defaultdict[tuple[int, int], list[int]] = defaultdict(list)
         self.last_shot_tick = 0
 
-        # --- explicabilité ------------------------------------------------
+        # Explainability
         self.trace: list[dict[str, Any]] = []
 
         self.datacollector = DataCollector(
@@ -167,7 +167,7 @@ class SoccerModel(mesa.Model):
         reset_stats: bool = False,
         reset_score: bool = False,
     ) -> None:
-        """Nouveau match (ou nouveau kickoff). Conserve les tables Q."""
+        """New match (or new kick-off). Retains the Q tables."""
         if reset_score:
             self.score = {"Red": 0, "Blue": 0}
             self.goal_events.clear()
@@ -195,11 +195,11 @@ class SoccerModel(mesa.Model):
         self._setup_kickoff(kickoff_team or self.kickoff_team)
 
     def kickoff(self, team: str) -> None:
-        """Remise au centre sans effacer le score ni les statistiques."""
+        """Reset to the centre without clearing the score or statistics."""
         self._setup_kickoff(team)
 
     def switch_sides(self) -> None:
-        """Change de moitié de terrain à la mi-temps."""
+        """Switch halves of the pitch at half-time."""
         self.cfg.sides_swapped = not self.cfg.sides_swapped
         for player in self.players:
             player.attack_sign *= -1
@@ -214,7 +214,7 @@ class SoccerModel(mesa.Model):
         self._role_pos_cache = None
 
     def replace_agent(self, outgoing: PlayerAgent, incoming: PlayerAgent) -> None:
-        """Remplace un joueur sur le terrain (changement en cours de match)."""
+        """Replaces a player on the pitch (substitution during the match)."""
         team = outgoing.team
         if outgoing in self.players:
             self.players.remove(outgoing)
@@ -222,7 +222,7 @@ class SoccerModel(mesa.Model):
             self.team_players[team].remove(outgoing)
         try:
             self.space.remove_agent(outgoing)
-        except Exception:  # pragma: no cover - Mesa tolère mal les doublons
+        except Exception:  # pragma: no cover - Mesa does not tolerate duplicates
             pass
         if self.ball.owner is outgoing:
             self.ball.owner = None
@@ -304,7 +304,7 @@ class SoccerModel(mesa.Model):
                 self.done = True
             return
 
-        # Messages du tick précédent.
+        # Messages from the previous tick.
         self.bus.deliver(self.players)
 
         order = list(self.players)
@@ -370,12 +370,12 @@ class SoccerModel(mesa.Model):
         self.space.move_agent(self.ball, position)
 
     def _resolve_tackles(self) -> None:
-        """Ancien nom conservé : délègue au module de duels réalistes."""
+        """Old name retained: delegates to the realistic duels module."""
         duels.resolve_duels(self)
 
     def gk_claim(self, goalkeeper: PlayerAgent, is_save: bool = False) -> None:
         ball = self.ball
-        # Les mains ne sont autorisées que dans la surface.
+        # Hands are only allowed in the area.
         if not goalkeeper_module.in_own_box(goalkeeper, ball.pos):
             self.gk_block(goalkeeper)
             return
@@ -392,7 +392,7 @@ class SoccerModel(mesa.Model):
         self._attach_ball_to_owner()
 
     def gk_block(self, goalkeeper: PlayerAgent) -> None:
-        """Blocage aux pieds/corps hors de la surface, sans utiliser les mains."""
+        """Blocking with the feet/body off the ground, without using the hands."""
         ball = self.ball
         away = 1.0 if goalkeeper.team == "Red" else -1.0
         ball.owner = None
@@ -413,8 +413,8 @@ class SoccerModel(mesa.Model):
         if abs(contact) < 8.0:
             side = self.prng.choice((-1.0, 1.0))
         speed = max(7.0, min(16.0, ball.speed() * 0.58))
-        # Une parade latérale part vers l'extérieur ; une parade centrale
-        # repousse davantage devant le but.
+        # A lateral parry moves outwards; a central parry
+        # pushes further forward towards the goal.
         lateral = speed * (0.35 + 0.35 * min(1.0, abs(contact) / 30.0))
         ball.owner = None
         ball.last_touch = goalkeeper
@@ -435,7 +435,7 @@ class SoccerModel(mesa.Model):
         self.stats["parries"] += 1
 
     def _goalkeeper_intervention(self, nx: float, ny: float) -> bool:
-        """Un gardien peut capter ou parer un ballon proche de sa cage."""
+        """A goalkeeper can catch or block a ball near their goal."""
         ball = self.ball
         if ball.owner is not None or ball.loose_lock > 0:
             return False
@@ -465,7 +465,7 @@ class SoccerModel(mesa.Model):
         dx = abs(nx - goalkeeper.pos[0])
         dy = abs(ny - goalkeeper.pos[1])
         diving = goalkeeper.gk_state == "DIVE"
-        # Le plongeon allonge le gardien latéralement (axe y), pas vers l'avant.
+        # The dive extends the goalkeeper laterally (y-axis), not forwards.
         if lying:
             reach_x, reach_y = 14.0, 46.0
         elif diving:
@@ -492,13 +492,13 @@ class SoccerModel(mesa.Model):
             if speed > 18.0:
                 chance -= 0.12
             chance = max(0.05, min(0.93, chance))
-            # Contact réel : si le ballon est dans le corps du gardien, il ne
-            # peut pas traverser sans déviation.
+            # Actual contact: If the ball is in the goalkeeper's body, they don't
+            # cannot cross without a diversion.
             contact = dx <= reach_x * 0.62 and dy <= reach_y * 0.62
             if contact or self.prng.random() < chance:
                 self.stats["saves"] += 1
-                # Positionne le ballon au point de contact pour rendre le
-                # rebond/capture visible dans le rendu.
+                # Places the ball at the point of contact to make it
+                # bounce/capture visible in the rendering.
                 contact_pos = (
                     max(ball.radius, min(cfg.width - ball.radius, nx)),
                     max(ball.radius, min(cfg.height - ball.radius, ny)),
@@ -511,7 +511,7 @@ class SoccerModel(mesa.Model):
                         goalkeeper.gk_dive_dir = -1
                     else:
                         goalkeeper.gk_dive_dir = 0
-                # Une balle facile se capte ; une balle tendue se repousse.
+                # An easy ball is caught; a hard ball is returned.
                 edge = max(dx / reach_x, dy / reach_y)
                 easy = edge <= 0.62 and speed <= 18.0
                 catch_chance = 0.55 + 0.40 * (attrs.handling / 100.0)
@@ -533,11 +533,11 @@ class SoccerModel(mesa.Model):
         return False
 
     def _update_ball_control(self, owner: PlayerAgent) -> bool:
-        """Le ballon reste libre : le porteur le pousse par petites touches."""
+        """The ball remains free: the player with the ball pushes it with short touches."""
         ball = self.ball
         cfg = self.cfg
         if owner.role == "GK" and owner.gk_state == "HOLD":
-            # Exception : le gardien tient le ballon à la main.
+            # Exception: The goalkeeper is holding the ball in their hand.
             self._attach_ball_to_owner()
             return True
 
@@ -603,12 +603,12 @@ class SoccerModel(mesa.Model):
         nx = x + vx
         ny = y + vy
 
-        # Le gardien peut intercepter/capter le ballon avant la ligne.
+        # The goalkeeper can intercept/catch the ball before the line.
         if self._goalkeeper_intervention(nx, ny):
             return
 
-        # But côté gauche / côté droit : l'équipe qui attaque ce but marque.
-        # Après la mi-temps, les côtés sont inversés via cfg.sides_swapped.
+        # Left-side/right-side goal: The team attacking this goal scores.
+        # After half-time, the sides are swapped via cfg.sides_swapped.
         left_scorer = "Red" if cfg.opponent_goal_x("Red") <= 0.0 else "Blue"
         right_scorer = "Red" if cfg.opponent_goal_x("Red") >= cfg.width else "Blue"
         if nx <= 0.0:
@@ -642,7 +642,7 @@ class SoccerModel(mesa.Model):
 
         self.space.move_agent(ball, (nx, ny))
 
-        # Capture : le joueur le plus proche dans le rayon de contrôle.
+        # Capture: The closest player within the control radius.
         if ball.owner is not None:
             return
         if ball.kick_cooldown > 0 or ball.loose_lock > 0:
@@ -677,7 +677,7 @@ class SoccerModel(mesa.Model):
         elif owner.progress < 0.55:
             owner.was_advanced = False
 
-    # ============================================================== ballon
+    # bulb
     def _kick_ball(
         self,
         kicker: PlayerAgent,
@@ -710,7 +710,7 @@ class SoccerModel(mesa.Model):
     ) -> None:
         ball = self.ball
         if target_point is None:
-            # Anticipe le déplacement de la cible (passe « en avant » du receveur).
+            # Anticipates the movement of the target (receiver's "forward" pass).
             lead = {
                 "through": 9.0,
                 "long": 7.0,
@@ -826,7 +826,7 @@ class SoccerModel(mesa.Model):
                 return
             if ball.last_touch is player and ball.kick_cooldown > 0:
                 return
-            # Un tir non stoppé ne doit pas être « aimanté » par le gardien.
+            # An unstoppable shot shouldn't be "magnetised" by the goalkeeper.
             if ball.is_shot:
                 return
             self.gk_claim(player)
@@ -836,7 +836,7 @@ class SoccerModel(mesa.Model):
         previous_owner = self.last_owner
         pass_info = self.active_pass
 
-        # Première touche : un ballon trop rapide peut échapper au contrôle.
+        # First touch: a ball that's too fast can get out of control.
         speed = ball.speed()
         first_touch = player.attributes.first_touch / 100.0
         composure = player.attributes.composure / 100.0
@@ -956,15 +956,15 @@ class SoccerModel(mesa.Model):
 
         conceding = "Blue" if team == "Red" else "Red"
 
-        # Le ballon reste dans le filet : on ne remet pas tout de suite au
-        # centre. Il conserve sa vitesse, le filet va l'absorber.
+        # The ball stays in the net: it isn't immediately returned to
+        # centre. He maintains his speed, the net will absorb it.
         depth = cfg.goal_depth
         speed = self.ball.speed()
         self.ball.owner = None
         self.ball.is_shot = False
         self.ball.loose_lock = 999
-        # Le ballon est déjà derrière la ligne ; on le garde dedans et on
-        # laisse la physique du filet faire le reste.
+        # The ball is already over the line; we keep it in play and we
+        # let the physics of the net do the rest.
         if cfg.opponent_goal_x(team) >= cfg.width:
             net_x = max(cfg.width, float(self.ball.pos[0]))
         else:
@@ -973,8 +973,8 @@ class SoccerModel(mesa.Model):
             cfg.goal_top + self.ball.radius,
             min(cfg.goal_bottom - self.ball.radius, self.ball.pos[1]),
         )
-        # Le filet est hors du terrain Mesa : on positionne le ballon
-        # directement (la grille spatiale ne gère pas cette zone).
+        # The net is off the Mesa court: the ball is positioned
+        # directly (the spatial grid does not manage this area).
         self.ball.pos = (net_x, net_y)
         self.ball.velocity = [
             self.ball.velocity[0] * 0.90,
@@ -990,13 +990,13 @@ class SoccerModel(mesa.Model):
         self.net_depth = depth
 
     def _step_goal_pause(self) -> None:
-        """Physique du ballon dans le filet jusqu'à la remise en jeu."""
+        """Physics of the ball in the net until it is put back into play."""
         cfg = self.cfg
         ball = self.ball
         depth = cfg.goal_depth
         radius = ball.radius
         if self.goal_side is not None and cfg.opponent_goal_x(self.goal_side) >= cfg.width:
-            # x = width : ligne de but ; x = width + depth : fond du filet.
+            # x = width: goal line; x = width + depth: back of the net.
             front_x = cfg.width
             back_x = cfg.width + depth
             sign = 1.0
@@ -1012,12 +1012,12 @@ class SoccerModel(mesa.Model):
         x += vx
         y += vy
 
-        # Fond du filet : le ballon est retenu, il ne sort pas derrière.
+        # Back of the net: The ball is caught and doesn't go out behind.
         if sign > 0:
             if x > back_x - radius * 0.5:
                 x = back_x - radius * 0.5
                 vx = -abs(vx) * 0.30
-            # Le filet ne le laisse pas repasser la ligne pendant la pause.
+            # The net prevents him from crossing the line during the break.
             if x < front_x:
                 x = front_x
                 vx = abs(vx) * 0.30
@@ -1029,7 +1029,7 @@ class SoccerModel(mesa.Model):
                 x = front_x
                 vx = -abs(vx) * 0.30
 
-        # Côtés du filet.
+        # Sides of the net.
         if y < y_min:
             y = y_min
             vy = abs(vy) * 0.30
@@ -1038,10 +1038,10 @@ class SoccerModel(mesa.Model):
             vy = -abs(vy) * 0.30
 
         ball.velocity = [vx * 0.94, vy * 0.94]
-        # Le ballon est derrière la ligne, hors de la grille Mesa.
+        # The ball is behind the line, outside the Mesa goal.
         ball.pos = (x, y)
 
-        # Le filet ondule puis se calme.
+        # The net ripples and then settles down.
         self.net_phase += 1
         self.net_impulse *= 0.965
         if self.net_impulse < 0.02:
@@ -1118,7 +1118,7 @@ class SoccerModel(mesa.Model):
 
     @property
     def attack_urgency(self) -> float:
-        """0 → patience, 1 → équipe qui cherche absolument à tirer."""
+        """0 = patience, 1 = team that is absolutely looking to shoot."""
         return max(0.0, min(1.0, (self.match_tick - self.last_shot_tick) / 150.0))
 
     def _record_pass_pattern(
@@ -1132,7 +1132,7 @@ class SoccerModel(mesa.Model):
     def pass_pattern_penalty(
         self, passer: PlayerAgent, target: PlayerAgent, pass_type: str
     ) -> float:
-        """Pénalise les combinaisons qui se répètent trop souvent."""
+        """Penalises combinations that are repeated too often."""
         key = (passer.unique_id, target.unique_id)
         history = [
             tick for tick in self.pass_patterns.get(key, []) if self.match_tick - tick <= 50

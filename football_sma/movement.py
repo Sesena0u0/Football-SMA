@@ -1,9 +1,9 @@
-"""Déplacement réaliste : accélération, décélération et rotation limitée.
+"""Realistic movement: acceleration, deceleration and limited rotation.
 
-Un joueur ne passe pas instantanément d'une direction à l'opposée. Il a une
-vitesse, une orientation, une accélération et une agilité. Le contrôleur
-calcule une direction désirée, puis fait tourner et accélérer la vitesse
-actuelle progressivement.
+A player does not instantly switch from one direction to the opposite one. They have a
+speed, direction, acceleration and agility. The controller
+calculates a desired direction, then gradually turns and accelerates the current
+gradually.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def _wrap_angle(angle: float) -> float:
 
 
 def steer(agent: "PlayerAgent", target: tuple[float, float]) -> float:
-    """Met à jour la vitesse et déplace l'agent. Retourne la distance parcourue."""
+    """Updates the speed and moves the agent. Returns the distance travelled."""
     cfg = agent.model.cfg
     dx = target[0] - agent.pos[0]
     dy = target[1] - agent.pos[1]
@@ -42,7 +42,7 @@ def steer(agent: "PlayerAgent", target: tuple[float, float]) -> float:
         agent.velocity = (0.0, 0.0)
         return 0.0
 
-    # Arrivée : on ralentit avant le point cible.
+    # Arrival: We slow down before the target point.
     arrival = 28.0
     desired_speed = max_speed * min(1.0, distance / arrival)
 
@@ -63,7 +63,7 @@ def steer(agent: "PlayerAgent", target: tuple[float, float]) -> float:
         delta_angle = _wrap_angle(desired_angle - current_angle)
         if abs(delta_angle) > max_turn:
             desired_angle = current_angle + math.copysign(max_turn, delta_angle)
-            # Un virage serré coûte de la vitesse.
+            # A tight turn costs you speed.
             desired_speed *= 0.82
 
     desired_vx = math.cos(desired_angle) * desired_speed
@@ -71,7 +71,7 @@ def steer(agent: "PlayerAgent", target: tuple[float, float]) -> float:
     new_vx = vx + (desired_vx - vx) * acceleration
     new_vy = vy + (desired_vy - vy) * acceleration
 
-    # Limite de vitesse.
+    # Speed Limit.
     new_speed = math.hypot(new_vx, new_vy)
     if new_speed > max_speed:
         new_vx = new_vx / new_speed * max_speed

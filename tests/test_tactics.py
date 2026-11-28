@@ -42,7 +42,7 @@ def test_pass_options_prefer_open_progressive_teammate(factory):
     model.space.move_agent(forward, (610.0, 210.0))
     model.space.move_agent(defender, (300.0, 300.0))
 
-    # Le défenseur est marqué, l'attaquant est libre et devant.
+    # The defender is marked; the attacker is free and ahead.
     for index, opponent in enumerate(model.team_players["Blue"]):
         if opponent.role == "GK":
             model.space.move_agent(opponent, (780.0, 250.0))

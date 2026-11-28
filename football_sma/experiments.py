@@ -1,8 +1,8 @@
-"""Protocole expérimental TP6.
+"""Experiment protocol.
 
-- entraîne HYBRIDE sur plusieurs épisodes (Q persistant, ε décroissant) ;
-- évalue les 4 configurations sur **les mêmes graines** ;
-- exporte CSV, JSON (tables Q), graphiques et un Markdown de résultats.
+- Trains HYBRID on several episodes (persistent Q table, decreasing epsilon);
+- evaluates the four modes on **the same seeds**;
+- exports CSV, JSON (Q tables), charts and a Markdown summary.
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def train_hybrid(
             f"  train {episode:02d}/{episodes} | buts={summary['goals']} "
             f"| passes={summary['passes_completed']}/{summary['passes']} "
             f"| R={summary['reward_total']:.1f} | Q={summary['q_updates']} "
-            f"| ε={summary['epsilon']:.2f}"
+            f"| eps={summary['epsilon']:.2f}"
         )
         model.set_epsilon(max(epsilon_min, model.players[0].learner.epsilon * decay))
     return model, rows
@@ -124,7 +124,7 @@ def run_episode(
 
 
 def q_json_ready(data: dict[str, Any]) -> dict[str, list[dict[Any, float]]]:
-    """Accepte un export mémoire ou un payload JSON déjà converti."""
+    """Accepts a memory export or a JSON payload that has already been converted."""
     first_team = next(iter(data.values())) if data else []
     if first_team and isinstance(first_team[0], list) and first_team[0] and isinstance(first_team[0][0], dict):
         return q_from_json(data)
@@ -139,22 +139,22 @@ def _plot_all(aggregate_rows: list[dict[str, Any]], training_rows: list[dict[str
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except Exception as exc:  # pragma: no cover
-        print(f"  (graphiques ignorés : {exc})")
+        print(f"  (charts skipped : {exc})")
         return
 
     metrics = [
         ("goals_mean", "Buts / match"),
         ("shots_mean", "Tirs / match"),
-        ("xg_avg_mean", "xG moyen par tir"),
-        ("pass_success_mean", "Réussite des passes"),
+        ("xg_avg_mean", "Average xG per shot"),
+        ("pass_success_mean", "Pass success"),
         ("possession_red_pct_mean", "Possession Red (%)"),
         ("interceptions_mean", "Interceptions"),
         ("tackles_mean", "Tackles"),
         ("ball_losses_mean", "Pertes de balle"),
         ("replans_mean", "Replans"),
         ("messages_mean", "Messages"),
-        ("reward_total_mean", "Récompense cumulée"),
-        ("key_passes_mean", "Passes clés"),
+        ("reward_total_mean", "Total reward"),
+        ("key_passes_mean", "Key passes"),
     ]
     labels = [row["label"] for row in aggregate_rows]
     fig, axes = plt.subplots(3, 4, figsize=(16, 9))
@@ -164,7 +164,7 @@ def _plot_all(aggregate_rows: list[dict[str, Any]], training_rows: list[dict[str
         axis.set_title(title)
         axis.tick_params(axis="x", rotation=20, labelsize=8)
         axis.grid(axis="y", alpha=0.25)
-    fig.suptitle("Comparaison des configurations — football multi-agent")
+    fig.suptitle("Mode comparison - multi-agent football")
     fig.tight_layout()
     fig.savefig(output / "comparison.png", dpi=140)
     plt.close(fig)
@@ -177,14 +177,14 @@ def _plot_all(aggregate_rows: list[dict[str, Any]], training_rows: list[dict[str
 
         fig, axes = plt.subplots(1, 3, figsize=(14, 4))
         axes[0].plot(episodes, rewards, marker="o", color="#c9a227")
-        axes[0].set_title("Récompense par épisode")
+        axes[0].set_title("Reward per episode")
         axes[1].plot(episodes, goals, marker="o", color="#5f8fd9")
-        axes[1].set_title("Buts par épisode")
+        axes[1].set_title("Goals per episode")
         axes[2].plot(episodes, epsilon, marker="o", color="#d95f5f")
-        axes[2].set_title("ε (exploration)")
+        axes[2].set_title("epsilon (exploration)")
         for axis in axes:
             axis.grid(alpha=0.25)
-            axis.set_xlabel("épisode")
+            axis.set_xlabel("episode")
         fig.tight_layout()
         fig.savefig(output / "training_curve.png", dpi=140)
         plt.close(fig)
@@ -192,18 +192,18 @@ def _plot_all(aggregate_rows: list[dict[str, Any]], training_rows: list[dict[str
 
 # ------------------------------------------------------------------- main
 def experiment_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Expériences football multi-agent")
+    parser = argparse.ArgumentParser(description="Multi-agent football experiments")
     parser.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
-    parser.add_argument("--episodes", type=int, default=30, help="épisodes d'évaluation par config")
+    parser.add_argument("--episodes", type=int, default=30, help="evaluation episodes per mode")
     parser.add_argument("--train-episodes", type=int, default=40)
     parser.add_argument("--seed-start", type=int, default=0)
     parser.add_argument("--max-ticks", type=int, default=None)
     parser.add_argument("--output", default="results")
     parser.add_argument("--config", default=None, help="fichier JSON de configuration")
-    parser.add_argument("--collect", action="store_true", help="collecter les séries temporelles Mesa")
+    parser.add_argument("--collect", action="store_true", help="collect Mesa time series")
     parser.add_argument("--epsilon-start", type=float, default=0.5)
     parser.add_argument("--epsilon-min", type=float, default=0.05)
-    parser.add_argument("--q", default="results/q_hybrid.json", help="table Q à recharger si pas d'entraînement")
+    parser.add_argument("--q", default="results/q_hybrid.json", help="Q table to reload when not training")
     return parser
 
 
@@ -243,7 +243,7 @@ def run_experiments(args: argparse.Namespace) -> None:
     training_rows: list[dict[str, Any]] = []
 
     if "hybrid" in modes and train_episodes > 0:
-        print(f"Entraînement HYBRIDE : {train_episodes} épisodes, {max_ticks} ticks")
+        print(f"HYBRID training: {train_episodes} episodes, {max_ticks} ticks")
         trained, training_rows = train_hybrid(
             base,
             episodes=train_episodes,
@@ -257,7 +257,7 @@ def run_experiments(args: argparse.Namespace) -> None:
             json.dumps(q_payload, ensure_ascii=False, indent=1), encoding="utf-8"
         )
         write_csv(training_rows, output / "training_curve.csv")
-        print(f"  Q exporté : {output / 'q_hybrid.json'}")
+        print(f"  Q table exported : {output / 'q_hybrid.json'}")
     elif "hybrid" in modes:
         q_path = Path(getattr(args, "q", "results/q_hybrid.json"))
         if q_path.exists():
@@ -267,19 +267,19 @@ def run_experiments(args: argparse.Namespace) -> None:
             )
             if len(q_payload.get("Red", [])) != expected_tables:
                 print(
-                    "Table Q ignorée : elle ne correspond pas au nombre de joueurs "
+                    "Q table ignored: it does not match the number of players "
                     "de la configuration."
                 )
             else:
                 q_data = q_from_json(q_payload)
-                print(f"Q rechargé depuis {q_path} (pas d'entraînement)")
+                print(f"Q table reloaded from {q_path} (no training)")
         else:
-            print("Pas de table Q trouvée : HYBRIDE sera évalué avec la politique BDI/plan.")
+            print("No Q table found: HYBRID will be evaluated with the BDI/plan policy.")
 
     seeds = list(range(seed_start, seed_start + episodes))
     rows: list[dict[str, Any]] = []
     for mode in modes:
-        print(f"Évaluation {mode} sur {len(seeds)} graines")
+        print(f"Evaluating {mode} on {len(seeds)} seeds")
         for index, seed in enumerate(seeds, start=1):
             _model, row = run_episode(
                 mode=mode,
@@ -304,7 +304,7 @@ def run_experiments(args: argparse.Namespace) -> None:
     _plot_all(aggregate_rows, training_rows, output)
 
     elapsed = time.perf_counter() - started
-    print(f"\nTerminé en {elapsed:.1f}s")
+    print(f"\nFinished in {elapsed:.1f}s")
     print(f"- {output / 'summary.csv'}")
     print(f"- {output / 'aggregate.csv'}")
     print(f"- {output / 'RESULTATS.md'}")

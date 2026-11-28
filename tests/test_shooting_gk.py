@@ -19,7 +19,7 @@ def _setup_carrier(model, x=700.0):
 def test_11v11_does_not_shoot_from_midfield():
     model = SoccerModel(SimConfig.from_json("config/11v11_grand.json"))
     carrier = player(model, "Red", "MID")
-    model.space.move_agent(carrier, (800.0, 450.0))  # loin du but
+    model.space.move_agent(carrier, (800.0, 450.0))  # far from goal
     model.ball.owner = carrier
     model.ball.touch_cooldown = 0
     assert not carrier.should_shoot()
@@ -49,7 +49,7 @@ def test_plan_shot_is_rejected_from_far():
 def test_does_not_shoot_too_early(factory):
     model = factory("bdi_plan")
     carrier = _setup_carrier(model, x=400.0)
-    # Tous les défenseurs sont loin : le joueur doit pouvoir avancer.
+    # All defenders are far away: the player must be able to advance.
     for opponent in model.team_players["Blue"]:
         if opponent.role != "GK":
             model.space.move_agent(opponent, (100.0, 400.0))
