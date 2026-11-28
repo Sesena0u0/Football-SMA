@@ -41,18 +41,30 @@ jobs:
         run: python -m pytest -q
 
   build-smoke:
-    name: PyInstaller smoke (${{ matrix.os }})
+    name: PyInstaller smoke (${{ matrix.platform }}-${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            platform: linux
+            arch: x64
+            python: "3.11"
+          - os: windows-latest
+            platform: windows
+            arch: x64
+            python: "3.11"
+          - os: windows-11-arm
+            platform: windows
+            arch: arm64
+            python: "3.12"
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python }}
           cache: pip
 
       - name: Install Linux SDL dependencies
@@ -62,20 +74,34 @@ jobs:
           sudo apt-get install -y libsdl2-2.0-0 libsdl2-image-2.0-0 libsdl2-mixer-2.0-0 libsdl2-ttf-2.0-0
 
       - name: Install dependencies
+        if: ${{ !(runner.os == 'Windows' && matrix.arch == 'arm64') }}
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install pyinstaller
 
+      - name: Install dependencies (Windows ARM64 uses pygame-ce)
+        if: runner.os == 'Windows' && matrix.arch == 'arm64'
+        run: |
+          python -m pip install --upgrade pip
+          pip install mesa numpy scipy pyinstaller pygame-ce
+
+      - name: Dependency smoke test
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: python main.py --self-test
+
       - name: Build one-file executable
         env:
           BUILD_CONSOLE: "1"
+          BUILD_ARCH: ${{ matrix.arch }}
         run: python -m PyInstaller packaging/football_sma.spec --noconfirm
 
       - name: Smoke test executable
         shell: bash
         run: |
-          NAME="FootballSMA-${{ runner.os == 'Windows' && 'windows' || 'linux' }}-x64"
+          NAME="FootballSMA-${{ matrix.platform }}-${{ matrix.arch }}"
           if [ "$RUNNER_OS" = "Windows" ]; then
             "./dist/$NAME.exe" --self-test
           else
