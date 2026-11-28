@@ -57,6 +57,7 @@ hiddenimports = [
     "numpy",
     "scipy",
     "scipy.spatial",
+    "pandas",
 ]
 
 excludes = [
@@ -65,7 +66,6 @@ excludes = [
     "jupyter",
     "notebook",
     "matplotlib",
-    "pandas",
     "solara",
     "reacton",
     "altair",
